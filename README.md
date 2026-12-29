@@ -222,8 +222,9 @@ Use at your own risk. See the [licence](LICENSE).
 | 0.3.0: motor logic against simulated faults (`python3 test/run_motor_test.py`) | ✅ |
 | 0.3.1: installed over the air on both units; a scheduled 1-portion meal with food on one of them. The six fixes are covered by the simulator or by review, not by real faults | ✅ |
 | 0.4.0: installed over the air on both units; on one of them a scheduled 1-portion meal with food, a skipped meal, paused meals and the counters | ✅ |
+| 0.4.0: web page on one unit: login with the initial password after plugging in, own password, login again; locked after an update; ~82–90 KB free heap with the Bluetooth proxy | ✅ |
 | 0.4.0: time zone list compared with the tz database for 54 places over 3 years, clock changes included | ✅ |
-| 0.4.0: waiting for a covered outlet, *Bowl not emptied* and the reminders coming due; a real clock change (simulated) | pending |
+| 0.4.0: password reset with the button; a feeder running for days without Home Assistant; waiting for a covered outlet, *Bowl not emptied* and the reminders coming due; a real clock change (simulated) | pending |
 | 0.3.0: button gestures, clock chip without network, beeps, food low alarm, battery operation | pending |
 | Automatic un-jam in a real jam | pending (simulated only) |
 | Motor protection in a real jam (per-pulse timeout) | pending |

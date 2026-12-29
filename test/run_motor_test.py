@@ -1,4 +1,4 @@
-"""Runs the real motor control lambda from petkit-solo.yaml against a simulated feeder.
+"""Runs the real motor control and schedule lambdas from petkit-solo.yaml against simulations.
 
 Usage: python3 test/run_motor_test.py   (needs PyYAML and g++)
 """
@@ -25,7 +25,20 @@ print("PASS meal queue and battery filter")
 lam = re.sub(r"\$\{(\w+)\}", lambda m: str(cfg["substitutions"][m[1]]), lam)
 glob = "\n".join(f'{g["type"]} {g["id"]}{{{g.get("initial_value","")}}};' for g in cfg["globals"])
 src = (root / "test/motor_test.cpp").read_text().replace("//GLOBALS", glob).replace("//LAMBDA", lam)
-with tempfile.TemporaryDirectory() as d:
-    f = pathlib.Path(d) / "t.cpp"; f.write_text(src)
-    subprocess.run(["g++", "-std=c++20", "-Wall", "-Wno-unused-variable", "-o", d + "/t", str(f)], check=True)
-    raise SystemExit(subprocess.run([d + "/t"]).returncode)
+
+
+def run(source):
+    with tempfile.TemporaryDirectory() as d:
+        f = pathlib.Path(d) / "t.cpp"
+        f.write_text(source)
+        subprocess.run(["g++", "-std=c++20", "-Wall", "-Wno-unused-variable", "-o", d + "/t", str(f)], check=True)
+        return subprocess.run([d + "/t"]).returncode
+
+
+def script(name):
+    return next(s for s in cfg["script"] if s["id"] == name)["then"][0]["lambda"]
+
+
+sched = (root / "test/schedule_test.cpp").read_text()
+sched = sched.replace("//PUBLISH", script("publish_stats")).replace("//ROLL", script("roll_stats"))
+raise SystemExit(run(src) | run(sched))

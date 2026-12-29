@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 — unreleased
+
+- *Skip next meal* (once) and *Pause meals*. Both are reported as `skipped` and `paused`.
+- *Last feed time* and *Next meal*.
+- *Food today* and *Food this month* in grams, estimated from *Grams per portion*. The counters
+  now survive a restart.
+- Reminders for the desiccant and for cleaning, with days left and a reset button.
+- A meal waits up to an hour while the outlet is covered (`waiting_outlet`), then gives up with
+  `outlet_blocked`. Can be switched off. *Bowl not emptied* turns on after an hour.
+- Optional web page on the feeder (`packages/web-page.yaml`), with user name and password.
+
 ## 0.3.1 — 2026-12-29
 
 - A meal that falls during a manual feed is now served right after it. Before, it was lost.

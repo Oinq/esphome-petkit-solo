@@ -24,6 +24,12 @@ Local, cloud-free firmware for the **PETKIT Fresh Element Solo** pet feeder, bui
 - Automatic un-jam: when the motor current stays too high, the motor stops, turns back once and tries again (2 attempts by default). With this switched off, a jam ends the feed at once.
 - Supply and battery voltage, peak motor current and lowest supply voltage of the last feed, un-jam attempts and last restart reason.
 - A feed cut short by a restart is reported as `interrupted`. It is not repeated.
+- *Skip next meal* (once) and *Pause meals*; *Last feed time* and *Next meal*.
+- *Food today* and *Food this month* in grams. This is an estimate: weigh 10 portions, divide by 10 and set
+  *Grams per portion*.
+- Reminders to replace the desiccant (30 days) and clean the feeder (14 days). 0 switches one off.
+- If the outlet is covered at meal time, the meal waits up to an hour for it to clear. If it does not, the meal is
+  not served and the result is `outlet_blocked`. *Bowl not emptied* turns on after an hour.
 - `Outlet blocked` when something covers the outlet for 2 s with the motor stopped.
 - Uses the clock chip on the board, so the schedule survives a restart without network.
 - Optional, off by default: feeding beep, food low alarm with hours, child lock, and blocking feeds on a power fault.
@@ -90,7 +96,7 @@ Install over the network from your own configuration with the remote package:
 
 ```yaml
 packages:
-  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.3.1
+  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.4.0
 ```
 
 ## Configuration
@@ -111,6 +117,8 @@ Override any of these in `substitutions:`:
 | `overcurrent_mv` | `799` | Motor current (scaled shunt mV) that counts as a jam |
 | `max_unjam_attempts` | `2` | Direction changes before giving up |
 | `half_turn_ms` | `2500` | When a feed starts with the outlet open, a pulse sooner than this only closes it |
+| `grams_per_portion` | `10` | Initial value of *Grams per portion* |
+| `outlet_wait` | `60min` | How long a meal waits for a covered outlet |
 
 Meals are **disabled** on a new device: enable them in Home Assistant after setting
 the times and portions. Initial values only apply on first boot. After that the values set in Home Assistant
@@ -127,8 +135,8 @@ after the main one:
 
 ```yaml
 packages:
-  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.3.1
-  bluetooth_proxy: github://Oinq/esphome-petkit-solo/packages/bluetooth-proxy.yaml@v0.3.1
+  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.4.0
+  bluetooth_proxy: github://Oinq/esphome-petkit-solo/packages/bluetooth-proxy.yaml@v0.4.0
 ```
 
 - Active proxy with 3 connection slots; passive scanning (interval 320 ms, window 30 ms).
@@ -140,11 +148,27 @@ packages:
 - Adds *Free heap* and *Largest free heap block* diagnostics. Measured on a Solo with
   ESPHome 2026.10.2: about 114 KB free, 90 KB largest block; image 76.5 % of the app partition.
 
+## Optional: web page
+
+A page on the feeder itself, to feed and change meals when Home Assistant is down. It always asks for a user name and
+password. It uses plain HTTP: keep it on your own network.
+
+```yaml
+substitutions:
+  web_username: admin
+  web_password: !secret petkit_web_password
+packages:
+  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.4.0
+  web_page: github://Oinq/esphome-petkit-solo/packages/web-page.yaml@v0.4.0
+```
+
 ## Safety
 
 This firmware drives a motor that feeds an animal. A fault can leave an animal without
 food or dispense too much.
 
+- The feeder sees its outlet, not the bowl. It cannot tell that a cat has eaten.
+- *Pause meals* stays on until you switch it off, also after a restart.
 - Test with supervision and calibrate grams per portion with your food.
 - Watch the *Last feed result* and the `esphome.petkit_solo_feed` events.
 - Keep an independent way to notice missed meals. [example/home-assistant-alerts.yaml](example/home-assistant-alerts.yaml)

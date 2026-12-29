@@ -3,7 +3,7 @@
 Local, cloud-free firmware for the **PETKIT Fresh Element Solo** pet feeder, built on
 [ESPHome](https://esphome.io). It reuses the feeder's own ESP32. No extra board is needed.
 
-> **Status: 0.3.1, running on two feeders since 29 December 2026.** Un-jamming a real jam
+> **Status: 0.4.0, running on two feeders since 29 December 2026.** Un-jamming a real jam
 > has not been tested yet; see [Tested](#tested) before using it.
 
 ## Features
@@ -200,6 +200,8 @@ Use at your own risk. See the [licence](LICENSE).
 | 0.3.0: *Cancel feed* finishes the current portion and stops; a restart during a feed is reported as `interrupted`; *Outlet blocked* turns on with food piled up and clears by itself | ✅ |
 | 0.3.0: motor logic against simulated faults (`python3 test/run_motor_test.py`) | ✅ |
 | 0.3.1: installed over the air on both units; a scheduled 1-portion meal with food on one of them. The six fixes are covered by the simulator or by review, not by real faults | ✅ |
+| 0.4.0: installed over the air on both units; on one of them a scheduled 1-portion meal with food, a skipped meal, paused meals and the counters | ✅ |
+| 0.4.0: waiting for a covered outlet, *Bowl not emptied* and the reminders coming due; the web page (compiled only); a real clock change (simulated) | pending |
 | 0.3.0: button gestures, clock chip without network, beeps, food low alarm, battery operation | pending |
 | Automatic un-jam in a real jam | pending (simulated only) |
 | Motor protection in a real jam (per-pulse timeout) | pending |

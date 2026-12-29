@@ -10,7 +10,9 @@
 - A meal waits up to an hour while the outlet is covered (`waiting_outlet`), then gives up with
   `outlet_blocked`. Can be switched off. *Bowl not emptied* turns on after an hour.
 - A meal between 2:00 and 3:00 is no longer served twice on the night the clocks go back.
-- Optional web page on the feeder (`packages/web-page.yaml`), with user name and password.
+- Web page on the feeder, for use without Home Assistant (`packages/web-page.yaml`, included in the release
+  images). The initial password must be replaced and only works for 10 minutes after plugging in.
+- *Time zone* and *Local time* on that page.
 
 ## 0.3.1 — 2026-12-29
 

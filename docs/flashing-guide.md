@@ -161,6 +161,9 @@ Do not run `erase-flash` and do not force `--flash-size`. The command must end w
 
 Later updates go over the air from ESPHome; the UART wires are no longer needed.
 
+**No Home Assistant?** Use the feeder's own web page instead. It needs a password and a time zone on first use: see
+[Without Home Assistant](../README.md#without-home-assistant-the-web-page).
+
 ## Restore the original firmware
 
 Enter the bootloader (section 5) and write the backup back:

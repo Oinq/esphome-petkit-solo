@@ -13,7 +13,7 @@ Local, cloud-free firmware for the **PETKIT Fresh Element Solo** pet feeder, bui
   (configurable), a stop when the rotation sensor goes silent for 10 s, a 90 s absolute
   limit, a forward/reverse interlock and motor off at boot.
 - **Four scheduled meals stored on the feeder.** They keep running when Home Assistant
-  is down. Time, portions and on/off are editable from Home Assistant and survive reboots.
+  is down. Time, portions and on/off are editable from Home Assistant or the feeder's web page and survive reboots.
 - Time from NTP (`pool.ntp.org` by default) and from Home Assistant.
 - Result of every feed: `ok`, `no_food_detected` (the motor turned but the optical
   sensor saw no food), `motor_timeout`, `outlet_blocked`, `cancelled`, `interrupted` (the
@@ -106,7 +106,7 @@ Override any of these in `substitutions:`:
 | Substitution | Default | Meaning |
 |---|---|---|
 | `name`, `friendly_name` | `petkit-solo`, `PETKIT Solo` | Device names |
-| `timezone` | `UTC` | Time zone used only until Home Assistant connects; afterwards the HA time zone applies. Set it for setups without Home Assistant |
+| `timezone` | `UTC` | Time zone used only until Home Assistant connects; afterwards the HA time zone applies. Without Home Assistant, choose *Time zone* on the [web page](#without-home-assistant-the-web-page) |
 | `ntp_server_1..3` | `0..2.pool.ntp.org` | NTP servers; use a local one for an offline setup |
 | `meal1_time` … `meal4_time` | 07:00, 12:00, 17:00, 21:00 | Initial meal times |
 | `default_meal_portions` | `2` | Initial portions per meal |
@@ -120,7 +120,7 @@ Override any of these in `substitutions:`:
 | `grams_per_portion` | `10` | Initial value of *Grams per portion* |
 | `outlet_wait` | `60min` | How long a meal waits for a covered outlet |
 
-Meals are **disabled** on a new device: enable them in Home Assistant after setting
+Meals are **disabled** on a new device: enable them in Home Assistant or on the web page after setting
 the times and portions. Initial values only apply on first boot. After that the values set in Home Assistant
 are kept.
 
@@ -148,26 +148,40 @@ packages:
 - Adds *Free heap* and *Largest free heap block* diagnostics. Measured on a Solo with
   ESPHome 2026.10.2: about 114 KB free, 90 KB largest block; image 76.5 % of the app partition.
 
-## Optional: web page
+## Without Home Assistant: the web page
 
-A page on the feeder itself, to feed and change meals when Home Assistant is down. It is off by default and not in the
-release images. There is no default password: you choose your own.
-
-1. In the ESPHome Device Builder, open **Secrets** and add a line with a password of your choice:
-   `petkit_web_password: "your password"`
-2. Add the lines below to your feeder's configuration and install it.
-3. Open `http://<feeder address>/` on your own network. Log in with the user name `admin` and your password.
-
-It uses plain HTTP, so do not open it to the Internet.
+The feeder has its own web page, to feed, change meals and see the status. It works without Home Assistant and is
+included in the release images. In your own configuration it is the package `packages/web-page.yaml`:
 
 ```yaml
-substitutions:
-  web_username: admin
-  web_password: !secret petkit_web_password
 packages:
   petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.4.0
   web_page: github://Oinq/esphome-petkit-solo/packages/web-page.yaml@v0.4.0
 ```
+
+First use:
+
+1. Connect the feeder to your Wi-Fi (see [Install](docs/flashing-guide.md)), then unplug it and plug it in again.
+2. Within 10 minutes, open `http://<feeder address>/` on your own network. Your router lists the address. Log in with
+   user name `admin` and password `petkit-solo`.
+3. Under *Setup*, choose your own *Web page password* (8 characters or more). The initial password stops working and the
+   page asks you to log in again.
+4. Choose your *Time zone* and check *Local time*. **Without this, meals run in UTC.** With Home Assistant, leave it on
+   *From Home Assistant*.
+5. Set the meals.
+
+If you do not choose a password in those 10 minutes, the page locks until the feeder is unplugged and plugged in again.
+Meals keep running either way.
+
+**Forgot the password?** Hold the feeder's button while you plug it in, until it beeps (about 5 seconds). The initial
+password then works again for 10 minutes.
+
+Know the limits:
+
+- There are no phone alerts without Home Assistant. Problems show only on the page.
+- The page uses plain HTTP. Do not open it to the Internet.
+- The password protects the page only. Firmware updates over the network have no password unless you add one under
+  `ota:` in your own configuration.
 
 ## Safety
 
@@ -208,7 +222,8 @@ Use at your own risk. See the [licence](LICENSE).
 | 0.3.0: motor logic against simulated faults (`python3 test/run_motor_test.py`) | ✅ |
 | 0.3.1: installed over the air on both units; a scheduled 1-portion meal with food on one of them. The six fixes are covered by the simulator or by review, not by real faults | ✅ |
 | 0.4.0: installed over the air on both units; on one of them a scheduled 1-portion meal with food, a skipped meal, paused meals and the counters | ✅ |
-| 0.4.0: waiting for a covered outlet, *Bowl not emptied* and the reminders coming due; the web page (compiled only); a real clock change (simulated) | pending |
+| 0.4.0: time zone list compared with the tz database for 54 places over 3 years, clock changes included | ✅ |
+| 0.4.0: waiting for a covered outlet, *Bowl not emptied* and the reminders coming due; a real clock change (simulated) | pending |
 | 0.3.0: button gestures, clock chip without network, beeps, food low alarm, battery operation | pending |
 | Automatic un-jam in a real jam | pending (simulated only) |
 | Motor protection in a real jam (per-pulse timeout) | pending |

@@ -39,6 +39,9 @@ void do_publish() {
 void do_roll() {
 //ROLL
 }
+bool due() {
+//DUE
+}
 int bad = 0;
 time_t local(int y, int mo, int d, int h, int mi) { tm c{}; c.tm_year = y - 1900; c.tm_mon = mo - 1; c.tm_mday = d; c.tm_hour = h; c.tm_min = mi; c.tm_isdst = -1; return mktime(&c); }
 std::string iso(time_t t) { return t ? ESPTime::from_epoch_utc(t).strftime("%Y-%m-%dT%H:%M:%S+00:00") : ""; }
@@ -61,5 +64,11 @@ int main() {
   at(local(2027, 1, 14, 13, 0)); check("cleaning due after 14 days", cleaning_due.state && !desiccant_due.state);
   desiccant_days.state = 0; at(local(2027, 3, 1, 0, 0)); check("0 days switches a reminder off", !desiccant_due.state && std::isnan(desiccant_left.state));
   auto before = stats; local_time.ok = false; local_time.t += 86400 * 40; roll_stats.execute(); check("no clock: nothing is reset", stats == before);
+  local_time.ok = true;
+  time_t first = local(2027, 10, 31, 1, 30) + 3600; // 2:30 comes twice that night
+  auto serve = [](time_t t) { local_time.t = t; auto n = local_time.now(); return due() && n.hour == 2 && n.minute == 30; };
+  check("2:30 is served the first time", serve(first));
+  check("2:30 again an hour later is not", !serve(first + 3600));
+  check("2:30 the next day is served", serve(first + 3600 + 86400));
   printf("%d failures\n", bad); return bad != 0;
 }

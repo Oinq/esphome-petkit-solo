@@ -40,5 +40,9 @@ def script(name):
 
 
 sched = (root / "test/schedule_test.cpp").read_text()
+# All four meals use the same once-per-local-minute guard.
+guards = {t["on_time"][0]["if"]["condition"]["and"][1]["lambda"] for t in cfg["datetime"] if t["type"] == "time" and "on_time" in t}
+assert len(guards) == 1, guards
+sched = sched.replace("//DUE", guards.pop())
 sched = sched.replace("//PUBLISH", script("publish_stats")).replace("//ROLL", script("roll_stats"))
 raise SystemExit(run(src) | run(sched))

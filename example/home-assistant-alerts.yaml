@@ -29,7 +29,7 @@ automation:
       - delay: "00:02:30"
       - condition: template
         value_template: >-
-          {{ states('sensor.petkit_solo_last_feed_result') != 'ok'
+          {{ states('sensor.petkit_solo_last_feed_result') not in ['ok', 'skipped', 'paused']
              or states.sensor.petkit_solo_last_feed_result.last_changed.timestamp()
                 < (started | float) - 5 }}
       - action: notify.notify
@@ -50,3 +50,45 @@ automation:
         data:
           title: Cat feeder
           message: The outlet has been covered for 5 minutes. The bowl may be full.
+
+  # The feeder sees its outlet, not the bowl: food still there after an hour may mean the cat did not eat.
+  - alias: "PETKIT: bowl not emptied"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.petkit_solo_bowl_not_emptied
+        from: "off"
+        to: "on"
+    actions:
+      - action: notify.notify
+        data:
+          title: Cat feeder
+          message: The outlet has been covered for an hour. The bowl is still full and the cat may not have eaten.
+
+  - alias: "PETKIT: maintenance due"
+    triggers:
+      - trigger: state
+        entity_id:
+          - binary_sensor.petkit_solo_desiccant_due
+          - binary_sensor.petkit_solo_cleaning_due
+        from: "off"
+        to: "on"
+    actions:
+      - action: notify.notify
+        data:
+          title: Cat feeder
+          message: "{{ trigger.to_state.name }}"
+
+  # Pausing has no end date, so remind every day.
+  - alias: "PETKIT: meals are paused"
+    triggers:
+      - trigger: time
+        at: "09:00:00"
+    conditions:
+      - condition: state
+        entity_id: switch.petkit_solo_pause_meals
+        state: "on"
+    actions:
+      - action: notify.notify
+        data:
+          title: Cat feeder
+          message: Meals are paused. This feeder is not serving food.

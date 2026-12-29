@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 — unreleased
+## 0.4.0 — 2026-12-29
 
 - *Skip next meal* (once) and *Pause meals*. Both are reported as `skipped` and `paused`.
 - *Last feed time* and *Next meal*.

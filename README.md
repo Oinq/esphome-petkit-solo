@@ -150,8 +150,15 @@ packages:
 
 ## Optional: web page
 
-A page on the feeder itself, to feed and change meals when Home Assistant is down. It always asks for a user name and
-password. It uses plain HTTP: keep it on your own network.
+A page on the feeder itself, to feed and change meals when Home Assistant is down. It is off by default and not in the
+release images. There is no default password: you choose your own.
+
+1. In the ESPHome Device Builder, open **Secrets** and add a line with a password of your choice:
+   `petkit_web_password: "your password"`
+2. Add the lines below to your feeder's configuration and install it.
+3. Open `http://<feeder address>/` on your own network. Log in with the user name `admin` and your password.
+
+It uses plain HTTP, so do not open it to the Internet.
 
 ```yaml
 substitutions:

@@ -3,7 +3,7 @@
 Local, cloud-free firmware for the **PETKIT Fresh Element Solo** pet feeder, built on
 [ESPHome](https://esphome.io). It reuses the feeder's own ESP32. No extra board is needed.
 
-> **Status: 0.3.0, running on two feeders since 29 December 2026.** Un-jamming a real jam
+> **Status: 0.3.1, running on two feeders since 29 December 2026.** Un-jamming a real jam
 > has not been tested yet; see [Tested](#tested) before using it.
 
 ## Features
@@ -21,7 +21,7 @@ Local, cloud-free firmware for the **PETKIT Fresh Element Solo** pet feeder, bui
   result except `interrupted` is also sent as the Home Assistant event
   `esphome.petkit_solo_feed`.
 - Physical button: a short press feeds the manual portion count, or cancels the feed that is running. Holding it for 1.5 s feeds while it is held (up to the portion limit).
-- Automatic un-jam: when the motor current stays too high, the motor stops, turns back once and tries again (2 attempts by default). Can be switched off.
+- Automatic un-jam: when the motor current stays too high, the motor stops, turns back once and tries again (2 attempts by default). With this switched off, a jam ends the feed at once.
 - Supply and battery voltage, peak motor current and lowest supply voltage of the last feed, un-jam attempts and last restart reason.
 - A feed cut short by a restart is reported as `interrupted`. It is not repeated.
 - `Outlet blocked` when something covers the outlet for 2 s with the motor stopped.
@@ -90,7 +90,7 @@ Install over the network from your own configuration with the remote package:
 
 ```yaml
 packages:
-  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.3.0
+  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.3.1
 ```
 
 ## Configuration
@@ -127,8 +127,8 @@ after the main one:
 
 ```yaml
 packages:
-  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.3.0
-  bluetooth_proxy: github://Oinq/esphome-petkit-solo/packages/bluetooth-proxy.yaml@v0.3.0
+  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.3.1
+  bluetooth_proxy: github://Oinq/esphome-petkit-solo/packages/bluetooth-proxy.yaml@v0.3.1
 ```
 
 - Active proxy with 3 connection slots; passive scanning (interval 320 ms, window 30 ms).
@@ -175,6 +175,7 @@ Use at your own risk. See the [licence](LICENSE).
 | 0.3.0: single portions and scheduled 3-portion meals with food; motor current 109–223 mV, far below the 799 mV jam threshold | ✅ |
 | 0.3.0: *Cancel feed* finishes the current portion and stops; a restart during a feed is reported as `interrupted`; *Outlet blocked* turns on with food piled up and clears by itself | ✅ |
 | 0.3.0: motor logic against simulated faults (`python3 test/run_motor_test.py`) | ✅ |
+| 0.3.1: installed over the air on both units; a scheduled 1-portion meal with food on one of them. The six fixes are covered by the simulator or by review, not by real faults | ✅ |
 | 0.3.0: button gestures, clock chip without network, beeps, food low alarm, battery operation | pending |
 | Automatic un-jam in a real jam | pending (simulated only) |
 | Motor protection in a real jam (per-pulse timeout) | pending |

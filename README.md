@@ -3,7 +3,7 @@
 Local, cloud-free firmware for the **PETKIT Fresh Element Solo** pet feeder, built on
 [ESPHome](https://esphome.io). It reuses the feeder's own ESP32. No extra board is needed.
 
-> **Status: 0.4.0, running on two feeders since 29 December 2026.** Un-jamming a real jam
+> **Status: 0.4.1, running on two feeders since 29 December 2026.** Un-jamming a real jam
 > has not been tested yet; see [Tested](#tested) before using it.
 
 ## Features
@@ -96,7 +96,7 @@ Install over the network from your own configuration with the remote package:
 
 ```yaml
 packages:
-  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.4.0
+  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.4.1
 ```
 
 ## Configuration
@@ -135,8 +135,8 @@ after the main one:
 
 ```yaml
 packages:
-  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.4.0
-  bluetooth_proxy: github://Oinq/esphome-petkit-solo/packages/bluetooth-proxy.yaml@v0.4.0
+  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.4.1
+  bluetooth_proxy: github://Oinq/esphome-petkit-solo/packages/bluetooth-proxy.yaml@v0.4.1
 ```
 
 - Active proxy with 3 connection slots; passive scanning (interval 320 ms, window 30 ms).
@@ -155,8 +155,8 @@ included in the release images. In your own configuration it is the package `pac
 
 ```yaml
 packages:
-  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.4.0
-  web_page: github://Oinq/esphome-petkit-solo/packages/web-page.yaml@v0.4.0
+  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.4.1
+  web_page: github://Oinq/esphome-petkit-solo/packages/web-page.yaml@v0.4.1
 ```
 
 First use:

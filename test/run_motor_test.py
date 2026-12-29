@@ -11,12 +11,17 @@ L.add_multi_constructor("!", lambda l, s, n: l.construct_scalar(n) if isinstance
 cfg = yaml.load((root / "petkit-solo.yaml").read_text(), L)
 lam = next(i for i in cfg["interval"] if i["interval"] == "10ms")["then"][0]["lambda"]
 
-# The queue must wait for a running feed before it starts the meal.
+# A meal waits for a running feed before anything else, and again before it decides. Only then may
+# it touch the counters. Pausing or skipping during the wait must count.
 queue = next(s for s in cfg["script"] if s["id"] == "scheduled_feed")
-serve = queue["then"][0]["if"]["else"]
-assert queue["mode"] == "queued" and "script.wait" in serve[0]
-last = [next(iter(x)) for x in serve[-1]["if"]["else"]]
-assert last == ["script.wait", "script.execute", "script.wait"], last
+steps = queue["then"]
+assert queue["mode"] == "queued" and [next(iter(x)) for x in steps] == ["script.wait", "if", "script.wait", "if"]
+wait, decide = steps[1]["if"], steps[3]["if"]
+assert "portions_done" not in str(wait) and "target_portions" not in str(wait)
+until = next(x["wait_until"] for x in wait["then"] if "wait_until" in x)["condition"]["lambda"]
+for text in (until, decide["condition"]["lambda"]):
+    assert "pause_meals" in text and "skip_next_meal" in text
+assert [next(iter(x)) for x in decide["else"]] == ["script.execute", "script.wait"]
 # Battery readings: no long window, and none taken while the motor runs.
 battery = next(s for s in cfg["sensor"] if s.get("id") == "battery_voltage")
 assert [next(iter(f)) for f in battery["filters"]] == ["multiply", "lambda"], battery["filters"]

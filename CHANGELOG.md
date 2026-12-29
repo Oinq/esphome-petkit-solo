@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 — 2026-12-29
+
+- A skipped, paused or blocked meal no longer resets the counter of a manual feed that is running. Before, that feed
+  could dispense extra portions.
+- Pausing or skipping while a meal waits for the outlet now stops that meal.
+
 ## 0.4.0 — 2026-12-29
 
 - *Skip next meal* (once) and *Pause meals*. Both are reported as `skipped` and `paused`.

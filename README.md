@@ -224,7 +224,8 @@ Use at your own risk. See the [licence](LICENSE).
 | 0.4.0: installed over the air on both units; scheduled 1-portion meals with food on both; a skipped meal, paused meals and the counters on one | ✅ |
 | 0.4.0: web page on one unit: login with the initial password after plugging in, own password, login again; locked after an update; password reset with the button; ~82–90 KB free heap with the Bluetooth proxy | ✅ |
 | 0.4.0: time zone list compared with the tz database for 54 places over 3 years, clock changes included | ✅ |
-| 0.4.0: a feeder running for days without Home Assistant; waiting for a covered outlet, *Bowl not emptied* and the reminders coming due; a real clock change (simulated) | pending |
+| 0.4.1: installed over the air on both units; a scheduled 1-portion meal with food; a meal skipped during a manual feed leaves that feed at exactly its own portions | ✅ |
+| 0.4.1: pausing or skipping while a meal waits; a feeder running for days without Home Assistant; waiting for a covered outlet, *Bowl not emptied* and the reminders coming due; a real clock change (simulated) | pending |
 | 0.3.0: button gestures, clock chip without network, beeps, food low alarm, battery operation | pending |
 | Automatic un-jam in a real jam | pending (simulated only) |
 | Motor protection in a real jam (per-pulse timeout) | pending |

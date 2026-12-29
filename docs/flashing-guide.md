@@ -137,7 +137,7 @@ bootloader again and write it at `0x0`:
 
 ```sh
 esptool --port /dev/ttyUSB0 --baud 460800 --before no-reset --after no-reset \
-  write-flash 0x0 petkit-solo-0.1.0-factory.bin
+  write-flash 0x0 petkit-solo-0.3.0-factory.bin
 ```
 
 Do not run `erase-flash` and do not force `--flash-size`. The command must end with
@@ -178,3 +178,4 @@ esptool --port /dev/ttyUSB0 --before no-reset --after no-reset \
 | `No serial data received` | ESP32 not in the bootloader: repeat section 5. TX and RX not crossed: swap them. Jumper on 5 V instead of 3.3 V. |
 | Works once, next command fails | The ESP32 left the bootloader. Repeat section 5 before each esptool command. |
 | No `petkit-solo-…` network after flashing | Wait 30 s; check that the button was not held at power-up (that enters the bootloader again). |
+| The feeder restarts when a feed starts, now and then | Weak power supply. On one unit the board lost power at motor start (*Last restart reason* `power-on event`) while *Supply voltage* looked normal. The fault stayed with the power supply when two feeders were swapped, and stopped with another one. Use the same voltage and polarity as the original, and at least the same current. |

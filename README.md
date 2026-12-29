@@ -3,23 +3,30 @@
 Local, cloud-free firmware for the **PETKIT Fresh Element Solo** pet feeder, built on
 [ESPHome](https://esphome.io). It reuses the feeder's own ESP32. No extra board is needed.
 
-> **Status: 0.2.0, in daily use on two feeders since November 2026.** Protection against a
-> real jam has not been tested yet; see [Tested](#tested).
-> See [Tested](#tested) before using it.
+> **Status: 0.3.0, running on two feeders since 29 December 2026.** Un-jamming a real jam
+> has not been tested yet; see [Tested](#tested) before using it.
 
 ## Features
 
 - Feeding by portions, stopped by the rotation sensor.
 - **Motor protection:** at most one feed at a time, 1–6 portions per request
-  (configurable), a stop when the rotation sensor goes silent for 10 s, a 60 s absolute
+  (configurable), a stop when the rotation sensor goes silent for 10 s, a 90 s absolute
   limit, a forward/reverse interlock and motor off at boot.
 - **Four scheduled meals stored on the feeder.** They keep running when Home Assistant
   is down. Time, portions and on/off are editable from Home Assistant and survive reboots.
 - Time from NTP (`pool.ntp.org` by default) and from Home Assistant.
 - Result of every feed: `ok`, `no_food_detected` (the motor turned but the optical
-  sensor saw no food) or `motor_timeout`. It is also sent as the Home Assistant event
+  sensor saw no food), `motor_timeout`, `outlet_blocked`, `cancelled`, `interrupted` (the
+  feeder restarted during the feed) or `refused_power`. The cause is in *Last fault*. Every
+  result except `interrupted` is also sent as the Home Assistant event
   `esphome.petkit_solo_feed`.
-- Physical button feeds the manual portion count.
+- Physical button: a short press feeds the manual portion count, or cancels the feed that is running. Holding it for 1.5 s feeds while it is held (up to the portion limit).
+- Automatic un-jam: when the motor current stays too high, the motor stops, turns back once and tries again (2 attempts by default). Can be switched off.
+- Supply and battery voltage, peak motor current and lowest supply voltage of the last feed, un-jam attempts and last restart reason.
+- A feed cut short by a restart is reported as `interrupted`. It is not repeated.
+- `Outlet blocked` when something covers the outlet for 2 s with the motor stopped.
+- Uses the clock chip on the board, so the schedule survives a restart without network.
+- Optional, off by default: feeding beep, food low alarm with hours, child lock, and blocking feeds on a power fault.
 - Home Assistant entities: *Feed now*, *Manual portions*, *Meal 1–4 time / portions /
   enabled*, *Last feed result*, *Last feed portions*, *Portions today*,
   *Food possibly empty*, Wi-Fi signal, uptime, version, restart.
@@ -43,6 +50,11 @@ the revision).
 | 27 | Rotation sensor (one pulse per portion) |
 | 33 | Sensor power enable |
 | 34 | Feed button |
+| 4 / 15 | I2C clock / data, PCF8563 clock chip (address 0x51) |
+| 16 | Buzzer |
+| 21 | High when running on batteries |
+| 32 | Motor current shunt |
+| 36 / 39 | Battery / supply voltage, behind a 147/47 divider |
 | 1 / 3 | UART TX / RX (used for flashing) |
 
 Other board revisions may differ. Check yours before flashing.
@@ -78,7 +90,7 @@ Install over the network from your own configuration with the remote package:
 
 ```yaml
 packages:
-  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.2.0
+  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.3.0
 ```
 
 ## Configuration
@@ -95,7 +107,10 @@ Override any of these in `substitutions:`:
 | `default_manual_portions` | `1` | Initial portions for the button / *Feed now* |
 | `max_portions` | `6` | Absolute limit per request |
 | `pulse_timeout_ms` | `10000` | Stop if no rotation pulse for this long (one portion takes ~4.4 s empty, ~5.9 s with food) |
-| `hard_timeout` | `60s` | Absolute limit for one feed |
+| `hard_timeout_ms` | `90000` | Absolute limit for one feed, un-jam attempts included |
+| `overcurrent_mv` | `799` | Motor current (scaled shunt mV) that counts as a jam |
+| `max_unjam_attempts` | `2` | Direction changes before giving up |
+| `half_turn_ms` | `2500` | When a feed starts with the outlet open, a pulse sooner than this only closes it |
 
 Meals are **disabled** on a new device: enable them in Home Assistant after setting
 the times and portions. Initial values only apply on first boot. After that the values set in Home Assistant
@@ -112,8 +127,8 @@ after the main one:
 
 ```yaml
 packages:
-  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.2.0
-  bluetooth_proxy: github://Oinq/esphome-petkit-solo/packages/bluetooth-proxy.yaml@v0.2.0
+  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.3.0
+  bluetooth_proxy: github://Oinq/esphome-petkit-solo/packages/bluetooth-proxy.yaml@v0.3.0
 ```
 
 - Active proxy with 3 connection slots; passive scanning (interval 320 ms, window 30 ms).
@@ -132,7 +147,12 @@ food or dispense too much.
 
 - Test with supervision and calibrate grams per portion with your food.
 - Watch the *Last feed result* and the `esphome.petkit_solo_feed` events.
-- Keep an independent way to notice missed meals.
+- Keep an independent way to notice missed meals. [example/home-assistant-alerts.yaml](example/home-assistant-alerts.yaml)
+  has two Home Assistant automations: one checks that every meal was confirmed, the other
+  warns when the outlet stays covered.
+- If the feeder restarts when the motor starts (*Last feed result* `interrupted`, *Last
+  restart reason* `power-on event`), try another power supply first. See
+  [Troubleshooting](docs/flashing-guide.md#troubleshooting).
 - The timeouts stop the motor when the rotation sensor fails. They cannot detect a
   jam that still produces pulses, or a broken food chute.
 
@@ -151,6 +171,12 @@ Use at your own risk. See the [licence](LICENSE).
 | Time zone taken from Home Assistant (meals at local time, Europe/Brussels) | ✅ |
 | Optional Bluetooth proxy on both units: meals unaffected (same 11.7 s for 2 portions with and without), ~110 KB free heap; used by Home Assistant to reach a PETKIT EVERSWEET SOLO 2 fountain | ✅ |
 | Grams per portion | pending |
+| 0.3.0 compiles on ESPHome 2026.12.3 and runs on both units, updated over the air with settings, Wi-Fi and API key kept (77 % of the app partition with the Bluetooth proxy) | ✅ |
+| 0.3.0: single portions and scheduled 3-portion meals with food; motor current 109–223 mV, far below the 799 mV jam threshold | ✅ |
+| 0.3.0: *Cancel feed* finishes the current portion and stops; a restart during a feed is reported as `interrupted`; *Outlet blocked* turns on with food piled up and clears by itself | ✅ |
+| 0.3.0: motor logic against simulated faults (`python3 test/run_motor_test.py`) | ✅ |
+| 0.3.0: button gestures, clock chip without network, beeps, food low alarm, battery operation | pending |
+| Automatic un-jam in a real jam | pending (simulated only) |
 | Motor protection in a real jam (per-pulse timeout) | pending |
 
 ## Credits
@@ -164,6 +190,8 @@ Built on community reverse engineering:
   GPIO map.
 - [foxey](https://gist.github.com/foxey/d9aa8b711ad1a76d3b5271c54302ca09): motor
   protection timeout pattern.
+- Triskae ([esphome-petkit-element-solo](https://github.com/Triskae/esphome-petkit-element-solo)): documentation of the stock pinout, motor current thresholds, un-jam behaviour and supply limits. No code was copied.
+- lanrat: finding that the clock chip acts as a 60 min hardware watchdog.
 - The [Home Assistant community thread](https://community.home-assistant.io/t/338971).
 
 ## Licence

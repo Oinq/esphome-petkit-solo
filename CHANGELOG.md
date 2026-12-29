@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0 — 2026-12-29
+
+- Supply and battery voltage, *Power fault* and *Low battery*. They only warn, unless
+  *Block feeding on power fault* is switched on.
+- Motor current, automatic un-jam (on by default) and *Last fault*.
+- *Outlet blocked*, *Last restart reason*, *Last feed portions with food*.
+- A feed cut short by a restart is reported as `interrupted`.
+- *Cancel feed*, button cancel and hold-to-feed, child lock, feeding beep, food low alarm.
+- Clock chip support; its 60 min hardware watchdog from the stock firmware is switched off.
+- Wi-Fi and API no longer restart the feeder after 15 min without a connection.
+- The motor now brakes at the end of a feed instead of coasting.
+- The motor logic has a simulator test: `test/run_motor_test.py`.
+- Example Home Assistant alerts for missed meals and a covered outlet.
+- **Changed:** a short press of the button now cancels a running feed.
+- **Changed:** `hard_timeout: 60s` is now `hard_timeout_ms: "90000"`.
+
 ## 0.2.0 — 2026-11-09
 
 - **Time zone from Home Assistant.** The `homeassistant` time source no longer sets a time zone,

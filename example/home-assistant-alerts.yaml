@@ -1,0 +1,52 @@
+# Example Home Assistant automations for one feeder.
+# Replace "petkit_solo" in the entity names and "notify.notify" with your own.
+
+automation:
+  # 2.5 minutes after each enabled meal, warn if the feeder did not confirm it
+  # (it restarted, lost its connection or the outlet was blocked).
+  - alias: "PETKIT: confirm meals"
+    mode: parallel
+    triggers:
+      - trigger: template
+        value_template: >-
+          {{ is_state('switch.petkit_solo_meal_1_enabled', 'on')
+             and states('time.petkit_solo_meal_1_time')[:5] == now().strftime('%H:%M') }}
+      - trigger: template
+        value_template: >-
+          {{ is_state('switch.petkit_solo_meal_2_enabled', 'on')
+             and states('time.petkit_solo_meal_2_time')[:5] == now().strftime('%H:%M') }}
+      - trigger: template
+        value_template: >-
+          {{ is_state('switch.petkit_solo_meal_3_enabled', 'on')
+             and states('time.petkit_solo_meal_3_time')[:5] == now().strftime('%H:%M') }}
+      - trigger: template
+        value_template: >-
+          {{ is_state('switch.petkit_solo_meal_4_enabled', 'on')
+             and states('time.petkit_solo_meal_4_time')[:5] == now().strftime('%H:%M') }}
+    actions:
+      - variables:
+          started: "{{ now().timestamp() }}"
+      - delay: "00:02:30"
+      - condition: template
+        value_template: >-
+          {{ states('sensor.petkit_solo_last_feed_result') != 'ok'
+             or states.sensor.petkit_solo_last_feed_result.last_changed.timestamp()
+                < (started | float) - 5 }}
+      - action: notify.notify
+        data:
+          title: Cat feeder
+          message: >-
+            The last meal was not confirmed
+            ({{ states('sensor.petkit_solo_last_feed_result') }}). Check the bowl.
+
+  - alias: "PETKIT: outlet blocked"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.petkit_solo_outlet_blocked
+        to: "on"
+        for: "00:05:00"
+    actions:
+      - action: notify.notify
+        data:
+          title: Cat feeder
+          message: The outlet has been covered for 5 minutes. The bowl may be full.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 — 2026-12-29
+
+- A meal that falls during a manual feed is now served right after it. Before, it was lost.
+- With *Automatic un-jam* off, a jam still stops the motor at once. Before, only the timeouts did.
+- Cancelling during the last portion is reported as `cancelled`, not `ok`.
+- The time zone received from Home Assistant is saved, so a restart without it keeps local time.
+- *Low battery* reacts within about a minute instead of up to 30.
+
 ## 0.3.0 — 2026-12-29
 
 - Supply and battery voltage, *Power fault* and *Low battery*. They only warn, unless

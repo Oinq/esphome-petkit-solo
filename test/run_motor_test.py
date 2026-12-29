@@ -10,6 +10,16 @@ class L(yaml.SafeLoader): pass
 L.add_multi_constructor("!", lambda l, s, n: l.construct_scalar(n) if isinstance(n, yaml.ScalarNode) else None)
 cfg = yaml.load((root / "petkit-solo.yaml").read_text(), L)
 lam = next(i for i in cfg["interval"] if i["interval"] == "10ms")["then"][0]["lambda"]
+
+# The queue must wait for a running feed before it starts the meal.
+queue = next(s for s in cfg["script"] if s["id"] == "scheduled_feed")
+steps = [next(iter(x)) for x in queue["then"]]
+assert queue["mode"] == "queued" and steps == ["script.wait", "script.execute", "script.wait"], steps
+# Battery readings: no long window, and none taken while the motor runs.
+battery = next(s for s in cfg["sensor"] if s.get("id") == "battery_voltage")
+assert [next(iter(f)) for f in battery["filters"]] == ["multiply", "lambda"], battery["filters"]
+assert "motor_state" in battery["filters"][1]["lambda"]
+print("PASS meal queue and battery filter")
 lam = re.sub(r"\$\{(\w+)\}", lambda m: str(cfg["substitutions"][m[1]]), lam)
 glob = "\n".join(f'{g["type"]} {g["id"]}{{{g.get("initial_value","")}}};' for g in cfg["globals"])
 src = (root / "test/motor_test.cpp").read_text().replace("//GLOBALS", glob).replace("//LAMBDA", lam)

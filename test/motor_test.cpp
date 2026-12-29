@@ -76,10 +76,13 @@ int main() {
   p = {}; p.covered = true; start(2); run(); check("outlet covered", feed_result == 1 && last_portion_covered);
   p = {}; p.jam_at = 1.4; start(3); run(); check("jam cleared by reversing", feed_result == 1 && portions_done == 3 && p.reversed && unjam_attempts == 1);
   p = {}; p.jam_at = 1.4; p.jam_clears = false; start(3); uint32_t t = run(); check("permanent jam stops", feed_result == 4 && portions_done < 3 && t < 91000);
-  p = {}; p.jam_at = 0.5; p.jam_clears = false; auto_unjam.state = false; start(3); t = run(); check("un-jam off: only the timeout acts", feed_result == 3 && !p.reversed && t < 12000 && peak_current >= 700);
+  p = {}; p.jam_at = 0.5; p.jam_clears = false; auto_unjam.state = false; start(3); t = run(); check("un-jam off: a jam stops without reversing", feed_result == 4 && !p.reversed && unjam_attempts == 0 && t < 5000);
+  p = {}; p.jam_at = 0; p.jam_clears = false; start(3); t = run(); check("un-jam off: jam from the start stops in 1.5 s", feed_result == 4 && !p.reversed && portions_done == 0 && t < 1500);
   auto_unjam.state = true;
   p = {}; p.dead_sensor = true; start(3); t = run(); check("rotation sensor dead: stops in 10 s", feed_result == 3 && t < 12000 && peak_current < 700);
   p = {}; start(6); run([](uint32_t ms) { if (ms > 7000) cancel_requested = true; }); check("cancel closes the outlet", feed_result == 2 && portions_done == 2 && p.pos >= 4950);
+  p = {}; start(1); run([](uint32_t ms) { if (ms > 3000) cancel_requested = true; }); check("cancel in the last portion is reported", feed_result == 2 && portions_done == 1 && p.pos >= 4950);
+  p = {}; start(2); run([](uint32_t ms) { if (ms > 7000) cancel_requested = true; }); check("cancel in the second of two portions", feed_result == 2 && portions_done == 2);
   p = {}; start(6); hold_feed = true; run([](uint32_t ms) { if (ms > 7000) hold_released = true; }); check("hold: stops after release", feed_result == 1 && portions_done == 2);
   p = {}; start(6); T += 0; run(); check("6 portions (maximum)", feed_result == 1 && portions_done == 6);
   T = 0xFFFFF000u; p = {}; start(2); run(); check("clock counter wraps around", feed_result == 1 && portions_done == 2);

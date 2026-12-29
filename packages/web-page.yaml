@@ -1,16 +1,15 @@
-# Optional: a web page on the feeder itself, to feed and change meals when Home Assistant is down.
-# Open http://<feeder address>/ on the local network.
+# A web page on the feeder itself: feed, change meals and see the status without Home Assistant.
+# Open http://<feeder address>/ on the local network. User name: admin.
 #
-# The page can run the motor, so it always asks for a user name and password. It uses plain
-# HTTP: do not open it to the Internet.
+# The page can run the motor, so it always asks for a password. The initial password below is
+# public. It only works for 10 minutes after the feeder is plugged in, until you choose your own
+# in "Web page password". To forget your password: hold the button while plugging the feeder in,
+# until it beeps (5 seconds).
 #
-# Usage, after the main package. Keep the password in your secrets.yaml:
-#   substitutions:
-#     web_username: admin
-#     web_password: !secret petkit_web_password
-#   packages:
-#     petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@vX.Y.Z
-#     web_page: github://Oinq/esphome-petkit-solo/packages/web-page.yaml@vX.Y.Z
+# The page uses plain HTTP: do not open it to the Internet.
+
+substitutions:
+  web_initial_password: petkit-solo
 
 web_server:
   port: 80
@@ -19,5 +18,235 @@ web_server:
   log: false
   auth:
     type: digest
-    username: ${web_username}
-    password: ${web_password}
+    username: admin
+    password: ${web_initial_password}
+  sorting_groups:
+    - id: web_setup_group
+      name: Setup
+      sorting_weight: 10
+
+esphome:
+  on_boot:
+    - priority: -200
+      then:
+        - script.execute: web_start
+
+globals:
+  # 0 locked, 1 the initial password works, 2 the owner's password
+  - {id: web_access, type: int}
+
+script:
+  # Gives the web server the password that belongs to the current state.
+  - id: web_apply
+    then:
+      - lambda: |-
+          static char secret[64]; // the web server keeps a pointer to it
+          std::array<char, 64> own{};
+          auto pref = global_preferences->make_preference<std::array<char, 64>>(fnv1_hash("petkit_web_password"));
+          if (pref.load(&own) && own[0] != 0) {
+            own[63] = 0;
+            strcpy(secret, own.data());
+            id(web_access) = 2;
+            id(web_status).publish_state("On");
+          } else if (id(web_access) == 1) {
+            strcpy(secret, "${web_initial_password}");
+            id(web_status).publish_state("Choose a password now: this page closes 10 minutes after the start");
+          } else {
+            // Nobody knows this one.
+            snprintf(secret, sizeof(secret), "%08x%08x%08x%08x", (unsigned) esp_random(), (unsigned) esp_random(),
+                     (unsigned) esp_random(), (unsigned) esp_random());
+            id(web_access) = 0;
+            id(web_status).publish_state("Locked: unplug the feeder and plug it in again");
+          }
+          web_server_base::global_web_server_base->set_auth_password(secret);
+  - id: web_start
+    then:
+      # Only someone at the feeder can plug it in: other restarts do not open the page.
+      - lambda: |-
+          id(web_access) = esp_reset_reason() == ESP_RST_POWERON ? 1 : 0;
+          id(web_apply).execute();
+      - delay: 1s
+      - if:
+          condition:
+            binary_sensor.is_on: manual_feed_button
+          then:
+            - delay: 4s
+            - if:
+                condition:
+                  binary_sensor.is_on: manual_feed_button
+                then:
+                  - lambda: |-
+                      ESP_LOGW("web", "Web page password cleared with the button");
+                      std::array<char, 64> none{};
+                      auto pref =
+                          global_preferences->make_preference<std::array<char, 64>>(fnv1_hash("petkit_web_password"));
+                      pref.save(&none);
+                      global_preferences->sync();
+                      id(web_access) = 1;
+                      id(web_apply).execute();
+                  - rtttl.play: "reset:d=8,o=6,b=120:c,e,g"
+      - delay: 10min
+      - if:
+          condition:
+            lambda: "return id(web_access) == 1;"
+          then:
+            - lambda: |-
+                id(web_access) = 0;
+                id(web_apply).execute();
+
+  # Runs when a zone is chosen and after every time sync from Home Assistant, which sends its own.
+  - id: !extend apply_time_zone
+    then:
+      - lambda: |-
+          using DST = esphome::time::DSTRuleType;
+          // Offsets in seconds, positive = west. Written by tools/time_zones.py.
+          static const esphome::time::ParsedTimezone ZONES[] = {
+            // BEGIN TABLE
+            {3600, 0, {0, 0, DST::MONTH_WEEK_DAY, 3, 5, 0}, {3600, 0, DST::MONTH_WEEK_DAY, 10, 5, 0}}, // Azores
+            {0, -3600, {3600, 0, DST::MONTH_WEEK_DAY, 3, 5, 0}, {7200, 0, DST::MONTH_WEEK_DAY, 10, 5, 0}}, // Lisbon, London, Dublin
+            {0, 0, {}, {}}, // Reykjavik, Dakar
+            {-3600, -7200, {7200, 0, DST::MONTH_WEEK_DAY, 3, 5, 0}, {10800, 0, DST::MONTH_WEEK_DAY, 10, 5, 0}}, // Brussels, Paris, Berlin, Madrid, Rome
+            {-3600, 0, {}, {}}, // Lagos
+            {-7200, -10800, {10800, 0, DST::MONTH_WEEK_DAY, 3, 5, 0}, {14400, 0, DST::MONTH_WEEK_DAY, 10, 5, 0}}, // Athens, Helsinki, Kyiv, Bucharest
+            {-7200, -10800, {0, 0, DST::MONTH_WEEK_DAY, 4, 5, 5}, {86400, 0, DST::MONTH_WEEK_DAY, 10, 5, 4}}, // Cairo
+            {-7200, -10800, {93600, 0, DST::MONTH_WEEK_DAY, 3, 4, 4}, {7200, 0, DST::MONTH_WEEK_DAY, 10, 5, 0}}, // Jerusalem
+            {-7200, 0, {}, {}}, // Johannesburg
+            {-10800, 0, {}, {}}, // Istanbul, Moscow, Nairobi
+            {-14400, 0, {}, {}}, // Dubai
+            {-18000, 0, {}, {}}, // Karachi
+            {-19800, 0, {}, {}}, // Delhi, Mumbai
+            {-21600, 0, {}, {}}, // Dhaka
+            {-25200, 0, {}, {}}, // Bangkok, Jakarta
+            {-28800, 0, {}, {}}, // Beijing, Singapore, Perth
+            {-32400, 0, {}, {}}, // Tokyo, Seoul
+            {-34200, -37800, {7200, 0, DST::MONTH_WEEK_DAY, 10, 1, 0}, {10800, 0, DST::MONTH_WEEK_DAY, 4, 1, 0}}, // Adelaide
+            {-36000, 0, {}, {}}, // Brisbane
+            {-36000, -39600, {7200, 0, DST::MONTH_WEEK_DAY, 10, 1, 0}, {10800, 0, DST::MONTH_WEEK_DAY, 4, 1, 0}}, // Sydney, Melbourne
+            {-43200, -46800, {7200, 0, DST::MONTH_WEEK_DAY, 9, 5, 0}, {10800, 0, DST::MONTH_WEEK_DAY, 4, 1, 0}}, // Auckland
+            {10800, 0, {}, {}}, // Sao Paulo, Buenos Aires
+            {14400, 10800, {86400, 0, DST::MONTH_WEEK_DAY, 9, 1, 6}, {86400, 0, DST::MONTH_WEEK_DAY, 4, 1, 6}}, // Santiago
+            {14400, 10800, {7200, 0, DST::MONTH_WEEK_DAY, 3, 2, 0}, {7200, 0, DST::MONTH_WEEK_DAY, 11, 1, 0}}, // Halifax
+            {18000, 14400, {7200, 0, DST::MONTH_WEEK_DAY, 3, 2, 0}, {7200, 0, DST::MONTH_WEEK_DAY, 11, 1, 0}}, // New York, Toronto
+            {18000, 0, {}, {}}, // Bogota, Lima
+            {21600, 18000, {7200, 0, DST::MONTH_WEEK_DAY, 3, 2, 0}, {7200, 0, DST::MONTH_WEEK_DAY, 11, 1, 0}}, // Chicago
+            {21600, 0, {}, {}}, // Mexico City
+            {25200, 21600, {7200, 0, DST::MONTH_WEEK_DAY, 3, 2, 0}, {7200, 0, DST::MONTH_WEEK_DAY, 11, 1, 0}}, // Denver
+            {25200, 0, {}, {}}, // Phoenix
+            {28800, 25200, {7200, 0, DST::MONTH_WEEK_DAY, 3, 2, 0}, {7200, 0, DST::MONTH_WEEK_DAY, 11, 1, 0}}, // Los Angeles
+            {32400, 28800, {7200, 0, DST::MONTH_WEEK_DAY, 3, 2, 0}, {7200, 0, DST::MONTH_WEEK_DAY, 11, 1, 0}}, // Anchorage
+            {36000, 0, {}, {}}, // Honolulu
+            // END TABLE
+          };
+          auto index = id(time_zone).active_index();
+          if (!index.has_value() || *index == 0 || *index > sizeof(ZONES) / sizeof(ZONES[0])) return;
+          esphome::time::set_global_tz(ZONES[*index - 1]);
+
+text:
+  - platform: template
+    id: web_password
+    name: Web page password
+    icon: mdi:form-textbox-password
+    entity_category: config
+    mode: password
+    max_length: 63
+    web_server:
+      sorting_group_id: web_setup_group
+      sorting_weight: 1
+    set_action:
+      - lambda: |-
+          if (x.size() < 8) {
+            id(web_status).publish_state("Not changed: use 8 characters or more");
+            return;
+          }
+          if (x == "${web_initial_password}") {
+            id(web_status).publish_state("Not changed: choose another password");
+            return;
+          }
+          std::array<char, 64> own{};
+          std::copy_n(x.begin(), std::min<size_t>(x.size(), 63), own.begin());
+          auto pref = global_preferences->make_preference<std::array<char, 64>>(fnv1_hash("petkit_web_password"));
+          pref.save(&own);
+          global_preferences->sync();
+          id(web_apply).execute();
+
+select:
+  - platform: template
+    id: time_zone
+    name: Time zone
+    icon: mdi:map-clock
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    web_server:
+      sorting_group_id: web_setup_group
+      sorting_weight: 3
+    options:
+      - "From Home Assistant"
+      # BEGIN OPTIONS
+      - "Azores"
+      - "Lisbon, London, Dublin"
+      - "Reykjavik, Dakar"
+      - "Brussels, Paris, Berlin, Madrid, Rome"
+      - "Lagos"
+      - "Athens, Helsinki, Kyiv, Bucharest"
+      - "Cairo"
+      - "Jerusalem"
+      - "Johannesburg"
+      - "Istanbul, Moscow, Nairobi"
+      - "Dubai"
+      - "Karachi"
+      - "Delhi, Mumbai"
+      - "Dhaka"
+      - "Bangkok, Jakarta"
+      - "Beijing, Singapore, Perth"
+      - "Tokyo, Seoul"
+      - "Adelaide"
+      - "Brisbane"
+      - "Sydney, Melbourne"
+      - "Auckland"
+      - "Sao Paulo, Buenos Aires"
+      - "Santiago"
+      - "Halifax"
+      - "New York, Toronto"
+      - "Bogota, Lima"
+      - "Chicago"
+      - "Mexico City"
+      - "Denver"
+      - "Phoenix"
+      - "Los Angeles"
+      - "Anchorage"
+      - "Honolulu"
+      # END OPTIONS
+    initial_option: "From Home Assistant"
+    on_value:
+      # "From Home Assistant" keeps the current zone until the next sync. Also runs at the start.
+      - if:
+          condition:
+            lambda: "return i > 0;"
+          then:
+            - script.execute: apply_time_zone
+            - script.execute: save_time_zone
+
+text_sensor:
+  - platform: template
+    id: web_status
+    name: Web page
+    icon: mdi:web
+    entity_category: diagnostic
+    update_interval: never
+    web_server:
+      sorting_group_id: web_setup_group
+      sorting_weight: 2
+  - platform: template
+    name: Local time
+    icon: mdi:clock-outline
+    entity_category: diagnostic
+    disabled_by_default: true # only useful on the web page
+    update_interval: 15s
+    web_server:
+      sorting_group_id: web_setup_group
+      sorting_weight: 4
+    lambda: |-
+      auto now = id(local_time).now();
+      if (!now.is_valid()) return std::string("no time yet");
+      return now.strftime("%Y-%m-%d %H:%M");

@@ -138,10 +138,8 @@ time:
     # a restart without Home Assistant keeps it.
     on_time_sync:
       - script.execute: save_time_to_rtc
-      - lambda: |-
-          esphome::time::ParsedTimezone zone = esphome::time::get_global_tz();
-          auto pref = global_preferences->make_preference<esphome::time::ParsedTimezone>(fnv1_hash("petkit_time_zone"));
-          pref.save(&zone); // written to flash only when it changes
+      - script.execute: apply_time_zone
+      - script.execute: save_time_zone
 
 globals:
   - {id: portions_today_count, type: int}
@@ -419,6 +417,19 @@ script:
       - logger.log:
           level: VERBOSE
           format: "after_feed"
+
+  # Hook for packages/web-page.yaml: a time zone chosen there wins over the one from Home Assistant.
+  - id: apply_time_zone
+    then:
+      - logger.log:
+          level: VERBOSE
+          format: "apply_time_zone"
+  - id: save_time_zone
+    then:
+      - lambda: |-
+          esphome::time::ParsedTimezone zone = esphome::time::get_global_tz();
+          auto pref = global_preferences->make_preference<esphome::time::ParsedTimezone>(fnv1_hash("petkit_time_zone"));
+          pref.save(&zone); // written to flash only when it changes
 
   # A meal of the schedule: may be paused, skipped once, or wait for a covered outlet.
   - id: scheduled_feed

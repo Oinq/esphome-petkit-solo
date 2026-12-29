@@ -10,8 +10,10 @@ substitutions:
 
 packages:
   petkit_solo: !include ../petkit-solo.yaml
+  web_page: !include ../packages/web-page.yaml
   # In your own configuration, use the remote package instead:
   # petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.4.0
+  # web_page: github://Oinq/esphome-petkit-solo/packages/web-page.yaml@v0.4.0
 
 esphome:
   name_add_mac_suffix: true

@@ -13,8 +13,10 @@ lam = next(i for i in cfg["interval"] if i["interval"] == "10ms")["then"][0]["la
 
 # The queue must wait for a running feed before it starts the meal.
 queue = next(s for s in cfg["script"] if s["id"] == "scheduled_feed")
-steps = [next(iter(x)) for x in queue["then"]]
-assert queue["mode"] == "queued" and steps == ["script.wait", "script.execute", "script.wait"], steps
+serve = queue["then"][0]["if"]["else"]
+assert queue["mode"] == "queued" and "script.wait" in serve[0]
+last = [next(iter(x)) for x in serve[-1]["if"]["else"]]
+assert last == ["script.wait", "script.execute", "script.wait"], last
 # Battery readings: no long window, and none taken while the motor runs.
 battery = next(s for s in cfg["sensor"] if s.get("id") == "battery_voltage")
 assert [next(iter(f)) for f in battery["filters"]] == ["multiply", "lambda"], battery["filters"]

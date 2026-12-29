@@ -1,0 +1,23 @@
+# Optional: a web page on the feeder itself, to feed and change meals when Home Assistant is down.
+# Open http://<feeder address>/ on the local network.
+#
+# The page can run the motor, so it always asks for a user name and password. It uses plain
+# HTTP: do not open it to the Internet.
+#
+# Usage, after the main package. Keep the password in your secrets.yaml:
+#   substitutions:
+#     web_username: admin
+#     web_password: !secret petkit_web_password
+#   packages:
+#     petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@vX.Y.Z
+#     web_page: github://Oinq/esphome-petkit-solo/packages/web-page.yaml@vX.Y.Z
+
+web_server:
+  port: 80
+  version: 3
+  local: true # no files from the Internet
+  log: false
+  auth:
+    type: digest
+    username: ${web_username}
+    password: ${web_password}

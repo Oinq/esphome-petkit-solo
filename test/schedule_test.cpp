@@ -33,6 +33,7 @@ Num portions_today, food_today, food_month, desiccant_left, cleaning_left, desic
 Bin desiccant_due, cleaning_due, meal1_enabled{true}, meal2_enabled{true}, meal3_enabled{true}, meal4_enabled{false}, meal5_enabled, meal6_enabled, meal7_enabled, meal8_enabled, skip_next_meal, pause_meals;
 Hm meal1_time_entity{7, 0}, meal2_time_entity{13, 0}, meal3_time_entity{20, 0}, meal4_time_entity{21, 0}, meal5_time_entity{9, 30}, meal6_time_entity{14, 30}, meal7_time_entity{19, 0}, meal8_time_entity{23, 15};
 std::array<uint32_t, 8> stats{}; int portions_today_count = 0;
+uint32_t next_meal_ts = 0;
 void do_publish() {
 //PUBLISH
 }

@@ -38,7 +38,7 @@ esphome:
   comment: PETKIT Fresh Element Solo (local ESPHome firmware)
   project:
     name: oinq.petkit-solo
-    version: 0.5.0
+    version: 0.6.0
   on_shutdown:
     # A planned restart may start another firmware that knows nothing about the countdown: stop it.
     - lambda: |-
@@ -150,6 +150,8 @@ time:
 
 globals:
   - {id: portions_today_count, type: int}
+  - {id: battery_mode, type: bool} # set by packages/battery.yaml: no LED, no sounds
+  - {id: next_meal_ts, type: uint32_t} # also when paused or skipped; 0 = none
   # Kept in flash: 0 day (yyyymmdd), 1 month (yyyymm), 2 portions today, 3 and 4 decigrams today
   # and this month, 5 last feed, 6 desiccant replaced, 7 feeder cleaned (5 to 7: UTC timestamps)
   - {id: stats, type: "std::array<uint32_t, 8>"}
@@ -263,6 +265,7 @@ script:
             }
           }
           std::sort(next.begin(), next.end());
+          id(next_meal_ts) = next.empty() ? 0 : next[0];
           size_t i = id(skip_next_meal).state ? 1 : 0;
           std::string text = id(pause_meals).state || next.size() <= i ? "" : iso(next[i]);
           if (!id(next_meal).has_state() || id(next_meal).state != text) id(next_meal).publish_state(text);
@@ -385,6 +388,7 @@ script:
                   and:
                     - switch.is_on: feeding_beep
                     - switch.is_off: mute_sounds
+                    - lambda: "return !id(battery_mode);"
                 then:
                   - rtttl.play: "short:d=16,o=6,b=75:b"
             - lambda: |-
@@ -491,6 +495,7 @@ script:
             and:
               - switch.is_on: button_beep
               - switch.is_off: mute_sounds
+              - lambda: "return !id(battery_mode);"
           then:
             - rtttl.play: "key:d=16,o=6,b=150:b"
 
@@ -498,6 +503,13 @@ script:
   # while the motor runs). They do nothing by default.
   - id: before_feed
     then:
+      # Off while packages/battery.yaml lets the feeder sleep.
+      - if:
+          condition:
+            switch.is_off: enable_sensors
+          then:
+            - switch.turn_on: enable_sensors
+            - delay: 100ms
       - logger.log:
           level: VERBOSE
           format: "before_feed"
@@ -506,6 +518,13 @@ script:
       - logger.log:
           level: VERBOSE
           format: "after_feed"
+
+  # Hook: packages/battery.yaml has switched Bluetooth on again.
+  - id: battery_saving_ended
+    then:
+      - logger.log:
+          level: VERBOSE
+          format: "battery_saving_ended"
 
   # Hook for packages/web-page.yaml: a time zone chosen there wins over the one from Home Assistant.
   - id: apply_time_zone
@@ -743,24 +762,31 @@ interval:
     then:
       - if:
           condition:
-            and:
-              - wifi.connected
-              - or:
-                  - switch.is_off: led_shows_ha
-                  - api.connected:
-                      state_subscription_only: true
+            lambda: "return id(battery_mode);"
           then:
-            - light.turn_on:
-                id: status_led
-                effect: None
+            - light.turn_off: status_led
           else:
-            - light.turn_on:
-                id: status_led
-                effect: fast_blink
+            - if:
+                condition:
+                  and:
+                    - wifi.connected
+                    - or:
+                        - switch.is_off: led_shows_ha
+                        - api.connected:
+                            state_subscription_only: true
+                then:
+                  - light.turn_on:
+                      id: status_led
+                      effect: None
+                else:
+                  - light.turn_on:
+                      id: status_led
+                      effect: fast_blink
 
 binary_sensor:
   - platform: gpio
     id: manual_feed_button
+    use_interrupt: false # packages/battery.yaml wakes the ESP32 with this pin
     pin:
       number: GPIO34
       inverted: true
@@ -796,6 +822,7 @@ binary_sensor:
   # Wi-Fi button: only beeps. Held at power-up it starts the bootloader.
   - platform: gpio
     id: wifi_button
+    use_interrupt: false # packages/battery.yaml wakes the ESP32 with this pin
     pin:
       number: GPIO0
       inverted: true
@@ -843,7 +870,7 @@ binary_sensor:
     name: Outlet blocked
     device_class: problem
     lambda: |-
-      if (id(motor_state) != 0) return {};
+      if (id(motor_state) != 0 || !id(enable_sensors).state) return {}; // no power, no reading
       return id(food_sensor).state;
     filters:
       - delayed_on: 2s
@@ -873,6 +900,7 @@ binary_sensor:
     id: on_battery
     name: On battery
     entity_category: diagnostic
+    use_interrupt: false # packages/battery.yaml wakes the ESP32 with this pin
     pin:
       number: GPIO21
 

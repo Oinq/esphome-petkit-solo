@@ -34,6 +34,16 @@ script:
             ble.enabled:
           then:
             - esp32_ble_tracker.start_scan:
+  # Bluetooth was switched off to save the batteries: the switch below decides again.
+  - id: !extend battery_saving_ended
+    then:
+      - if:
+          condition:
+            switch.is_on: bluetooth_proxy_enabled
+          then:
+            - ble.enable:
+          else:
+            - ble.disable:
 
 # On/off switch in Home Assistant (device configuration). Off turns Bluetooth off
 # completely: no scanning, no proxy connections, no Improv BLE. Remembered across
@@ -47,7 +57,11 @@ switch:
     optimistic: true
     restore_mode: RESTORE_DEFAULT_ON
     turn_on_action:
-      - ble.enable:
+      - if:
+          condition:
+            lambda: "return !id(battery_mode);" # on batteries: when the power returns
+          then:
+            - ble.enable:
     turn_off_action:
       - ble.disable:
 

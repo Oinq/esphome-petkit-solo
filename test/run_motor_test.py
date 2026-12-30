@@ -78,4 +78,15 @@ guards = {t["on_time"][0]["if"]["condition"]["and"][1]["lambda"] for t in cfg["d
 assert len(guards) == 1, guards
 sched = sched.replace("//DUE", guards.pop())
 sched = sched.replace("//PUBLISH", script("publish_stats")).replace("//ROLL", script("roll_stats"))
-raise SystemExit(run(src) | run(sched))
+# The power saving package, with the real meal calculation.
+pack = yaml.load((root / "packages/battery.yaml").read_text(), L)
+tick = next(i for i in pack["interval"] if i["interval"] == "1s")["then"][0]["lambda"]
+assert pack["substitutions"]["battery_test"] == "false"
+tick = re.sub(r"\$\{(\w+)\}", lambda m: str(pack["substitutions"][m[1]]), tick)
+due = next(iter({t["on_time"][0]["if"]["condition"]["and"][1]["lambda"] for t in cfg["datetime"]}))
+power = (root / "test/battery_test.cpp").read_text()
+power = power.replace("//PUBLISH", script("publish_stats")).replace("//DUE", due).replace("//BATTERY", tick)
+# Pins that wake the ESP32 must not use interrupts: a level interrupt would never stop firing.
+for pin in ("manual_feed_button", "wifi_button", "on_battery"):
+    assert next(b for b in cfg["binary_sensor"] if b["id"] == pin)["use_interrupt"] is False
+raise SystemExit(run(src) | run(sched) | run(power))

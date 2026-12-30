@@ -30,8 +30,8 @@ void do_publish(); void do_roll();
 Script publish_stats{do_publish}, save_stats{nullptr}, roll_stats{do_roll};
 Clock local_time; Text last_feed_time, next_meal;
 Num portions_today, food_today, food_month, desiccant_left, cleaning_left, desiccant_days{30}, cleaning_days{14};
-Bin desiccant_due, cleaning_due, meal1_enabled{true}, meal2_enabled{true}, meal3_enabled{true}, meal4_enabled{false}, skip_next_meal, pause_meals;
-Hm meal1_time_entity{7, 0}, meal2_time_entity{13, 0}, meal3_time_entity{20, 0}, meal4_time_entity{21, 0};
+Bin desiccant_due, cleaning_due, meal1_enabled{true}, meal2_enabled{true}, meal3_enabled{true}, meal4_enabled{false}, meal5_enabled, meal6_enabled, meal7_enabled, meal8_enabled, skip_next_meal, pause_meals;
+Hm meal1_time_entity{7, 0}, meal2_time_entity{13, 0}, meal3_time_entity{20, 0}, meal4_time_entity{21, 0}, meal5_time_entity{9, 30}, meal6_time_entity{14, 30}, meal7_time_entity{19, 0}, meal8_time_entity{23, 15};
 std::array<uint32_t, 8> stats{}; int portions_today_count = 0;
 void do_publish() {
 //PUBLISH
@@ -52,6 +52,10 @@ int main() {
   at(local(2026, 12, 29, 10, 30)); check("next meal is today at 13:00", next_meal.state == iso(local(2026, 12, 29, 13, 0)));
   skip_next_meal.state = true; at(local_time.t); check("skipped: the one after", next_meal.state == iso(local(2026, 12, 29, 20, 0)));
   skip_next_meal.state = false; at(local(2026, 12, 29, 20, 0)); check("at 20:00 the next is tomorrow", next_meal.state == iso(local(2026, 12, 30, 7, 0)));
+  meal5_enabled.state = meal6_enabled.state = meal7_enabled.state = meal8_enabled.state = true;
+  at(local(2026, 12, 29, 7, 0)); check("eight meals: 9:30 after 7:00", next_meal.state == iso(local(2026, 12, 29, 9, 30)));
+  at(local(2026, 12, 29, 20, 0)); check("eight meals: 23:15 after 20:00", next_meal.state == iso(local(2026, 12, 29, 23, 15)));
+  meal5_enabled.state = meal6_enabled.state = meal7_enabled.state = meal8_enabled.state = false;
   pause_meals.state = true; at(local_time.t); check("paused: none", next_meal.state.empty()); pause_meals.state = false;
   at(local(2027, 3, 27, 21, 0)); check("into summer time, 7:00 local", next_meal.state == iso(local(2027, 3, 28, 7, 0)));
   at(local(2027, 10, 30, 21, 0)); check("into winter time, 7:00 local", next_meal.state == iso(local(2027, 10, 31, 7, 0)));

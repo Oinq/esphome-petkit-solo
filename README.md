@@ -12,7 +12,7 @@ Local, cloud-free firmware for the **PETKIT Fresh Element Solo** pet feeder, bui
 - **Motor protection:** at most one feed at a time, 1–6 portions per request
   (configurable), a stop when the rotation sensor goes silent for 10 s, a 90 s absolute
   limit, a forward/reverse interlock and motor off at boot.
-- **Four scheduled meals stored on the feeder.** They keep running when Home Assistant
+- **Up to eight scheduled meals stored on the feeder**, each at any time of day. They keep running when Home Assistant
   is down. Time, portions and on/off are editable from Home Assistant or the feeder's web page and survive reboots.
 - Time from NTP (`pool.ntp.org` by default) and from Home Assistant.
 - Result of every feed: `ok`, `no_food_detected` (the motor turned but the optical
@@ -20,8 +20,11 @@ Local, cloud-free firmware for the **PETKIT Fresh Element Solo** pet feeder, bui
   feeder restarted during the feed) or `refused_power`. The cause is in *Last fault*. Every
   result except `interrupted` is also sent as the Home Assistant event
   `esphome.petkit_solo_feed`.
+- Separate events with a ready-made `message`: `esphome.feeder_food_dispensed`, `esphome.feeder_food_low` and
+  `esphome.feeder_fault` (with `fault`: `BLOCK_DOOR`, `BLOCK_FOOD` or `GRAT_ERR`). The names match
+  [Triskae's configuration](https://github.com/Triskae/esphome-petkit-element-solo), so automations work with both.
 - Physical button: a short press feeds the manual portion count, or cancels the feed that is running. Holding it for 1.5 s feeds while it is held (up to the portion limit).
-- Automatic un-jam: when the motor current stays too high, the motor stops, turns back once and tries again (2 attempts by default). With this switched off, a jam ends the feed at once.
+- Automatic un-jam: when the motor current stays too high, the motor stops, turns back once and tries again (2 attempts by default, up to 5). With this switched off, a jam ends the feed at once.
 - Supply and battery voltage, peak motor current and lowest supply voltage of the last feed, un-jam attempts and last restart reason.
 - A feed cut short by a restart is reported as `interrupted`. It is not repeated.
 - *Skip next meal* (once) and *Pause meals*; *Last feed time* and *Next meal*.
@@ -32,13 +35,14 @@ Local, cloud-free firmware for the **PETKIT Fresh Element Solo** pet feeder, bui
   not served and the result is `outlet_blocked`. *Bowl not emptied* turns on after an hour.
 - `Outlet blocked` when something covers the outlet for 2 s with the motor stopped.
 - Uses the clock chip on the board, so the schedule survives a restart without network.
-- Optional, off by default: feeding beep, food low alarm with hours, child lock, and blocking feeds on a power fault.
-- Home Assistant entities: *Feed now*, *Manual portions*, *Meal 1–4 time / portions /
+- Optional, off by default: feeding beep, food low alarm with hours, child lock, blocking feeds on a power fault,
+  button beep, *Mute sounds*, and an LED that also shows the Home Assistant connection.
+- Home Assistant entities: *Feed now*, *Manual portions*, *Meal 1–8 time / portions /
   enabled*, *Last feed result*, *Last feed portions*, *Portions today*,
   *Food possibly empty*, Wi-Fi signal, uptime, version, restart.
 - Home Assistant action `esphome.<name>_feed` with `portions`.
 
-*Food possibly empty* is inferred from the optical sensor. The feeder has no scale and
+*Food possibly empty* is inferred from the optical sensor: it turns on when a feed had a portion without visible food. The feeder has no scale and
 cannot measure grams or hopper level.
 
 ## Hardware
@@ -49,7 +53,9 @@ the revision).
 | GPIO | Function |
 |---|---|
 | 0 | Wi-Fi/pairing button (low at power-up = bootloader) |
+| 2 / 13 | Hopper IR emitter / receiver: no signal on the boards tested, not used here |
 | 5 | Status LED |
+| 12 | Power source select: low = adapter, high = batteries. **High at reset stops the ESP32 from booting**; not driven here |
 | 14 | Optical food sensor |
 | 17 / 18 | Motor reverse / forward |
 | 19 | Motor driver enable (nSleep) |
@@ -58,10 +64,15 @@ the revision).
 | 34 | Feed button |
 | 4 / 15 | I2C clock / data, PCF8563 clock chip (address 0x51) |
 | 16 | Buzzer |
-| 21 | High when running on batteries |
+| 21 | High when running on batteries, or when GPIO12 is high |
+| 23 | Motor driver fault line, not used |
 | 32 | Motor current shunt |
 | 36 / 39 | Battery / supply voltage, behind a 147/47 divider |
 | 1 / 3 | UART TX / RX (used for flashing) |
+
+GPIO 2, 12, 13 and 23 were documented by Triskae and lanrat and not checked here. lanrat also describes a V1.3 board
+(`D4-2_MAIN__V1.3_PCBA`, 8 MB flash, no coin cell) on which the clock chip's watchdog restarts the feeder every hour if
+it is left on. This firmware switches it off.
 
 Other board revisions may differ. Check yours before flashing.
 
@@ -108,14 +119,14 @@ Override any of these in `substitutions:`:
 | `name`, `friendly_name` | `petkit-solo`, `PETKIT Solo` | Device names |
 | `timezone` | `UTC` | Time zone used only until Home Assistant connects; afterwards the HA time zone applies. Without Home Assistant, choose *Time zone* on the [web page](#without-home-assistant-the-web-page) |
 | `ntp_server_1..3` | `0..2.pool.ntp.org` | NTP servers; use a local one for an offline setup |
-| `meal1_time` … `meal4_time` | 07:00, 12:00, 17:00, 21:00 | Initial meal times |
+| `meal1_time` … `meal8_time` | 07:00, 12:00, 17:00, 21:00, 09:30, 14:30, 19:00, 23:00 | Initial meal times |
 | `default_meal_portions` | `2` | Initial portions per meal |
 | `default_manual_portions` | `1` | Initial portions for the button / *Feed now* |
 | `max_portions` | `6` | Absolute limit per request |
 | `pulse_timeout_ms` | `10000` | Stop if no rotation pulse for this long (one portion takes ~4.4 s empty, ~5.9 s with food) |
 | `hard_timeout_ms` | `90000` | Absolute limit for one feed, un-jam attempts included |
 | `overcurrent_mv` | `799` | Motor current (scaled shunt mV) that counts as a jam |
-| `max_unjam_attempts` | `2` | Direction changes before giving up |
+| `max_unjam_attempts` | `2` | Initial value of *Maximum un-jam attempts* (0 to 5) |
 | `half_turn_ms` | `2500` | When a feed starts with the outlet open, a pulse sooner than this only closes it |
 | `grams_per_portion` | `10` | Initial value of *Grams per portion* |
 | `outlet_wait` | `60min` | How long a meal waits for a covered outlet |

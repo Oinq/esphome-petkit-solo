@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.0 — unreleased
+
+- Eight meals instead of four, each at any time. Meals 5 to 8 are off until you switch them on; meals 1 to 4 keep
+  their settings.
+- *Food possibly empty* also turns on when only some portions of a feed showed food, not just when none did. Portions
+  served while the outlet was covered are not counted.
+- *Maximum un-jam attempts* (0 to 5) can be set from Home Assistant.
+- Extra Home Assistant events with a ready-made message: `esphome.feeder_food_dispensed`, `esphome.feeder_food_low` and
+  `esphome.feeder_fault`. Same names as in Triskae's configuration.
+- *Mute sounds*, *Button beep* and *LED shows Home Assistant connection*, all off by default.
+- *Last feed food sensor pulses*, for diagnosis.
+- The clock chip's 60 min watchdog is switched off again after every clock update. ESPHome versions up to at least
+  2026.10.2 could switch it back on at the first update after flashing.
+- Pull-ups on the rotation and food sensor inputs, as in the stock firmware.
+
 ## 0.4.1 — 2026-12-29
 
 - A skipped, paused or blocked meal no longer resets the counter of a manual feed that is running. Before, that feed

@@ -12,7 +12,13 @@ uint32_t millis() { return T; }
 Sensor rotation_sensor, food_sensor, auto_unjam;
 Out motor_enable, motor_in_a, motor_in_b;
 Adc motor_current, supply_adc;
+struct Num { float state = 2; } unjam_limit;
 //GLOBALS
+bool food_low() {
+  bool blocked = last_portion_covered;
+//LOW
+  return low;
+}
 void tick() {
 //LAMBDA
 }
@@ -21,6 +27,7 @@ struct Plant {
   double pos = 5100;                       // ms of travel, 0..5300
   double turns_fwd = 0;                    // net forward travel in turns
   double jam_at = -1; bool jam_clears = true, dead_sensor = false, no_food = false, covered = false;
+  double food_until = 1e9;                 // turns after which the hopper is empty
   double coast = 0;                        // ms of travel after the brake
   bool reversed = false, bad_drive = false; int prev = 0;
 };
@@ -38,7 +45,7 @@ void step() {
   p.pos = std::fmod(p.pos + 5300, 5300);
   bool was = food_sensor.state;
   rotation_sensor.state = !p.dead_sensor && p.pos >= 4950;
-  food_sensor.state = p.covered || (!p.no_food && d == 1 && !jam && p.pos > 2000 && p.pos < 2100);
+  food_sensor.state = p.covered || (!p.no_food && p.turns_fwd < p.food_until && d == 1 && !jam && p.pos > 2000 && p.pos < 2100);
   if (food_sensor.state && !was) food_pulses += 1;
   motor_current.v = mv * 11.0f / 16.0f / 1000.0f;
   supply_adc.v = 5.0f / 3.12766f;
@@ -47,7 +54,7 @@ void step() {
 void start(int n) {
   for (int i = 0; i < 100; i++) step();
   uint32_t now = T;
-  target_portions = n; portions_done = portions_with_food = food_pulses = unjam_attempts = feed_result = 0;
+  target_portions = n; portions_done = portions_with_food = portions_covered = food_pulses = unjam_attempts = feed_result = 0;
   hold_feed = hold_released = cancel_requested = beam_was_clear = last_portion_covered = motor_reverse = false;
   overcurrent_ms = last_jam_ms = 0; peak_current = 0; min_supply = NAN;
   closing_first = !rotation_sensor.state;
@@ -79,6 +86,18 @@ int main() {
   p = {}; p.jam_at = 0.5; p.jam_clears = false; auto_unjam.state = false; start(3); t = run(); check("un-jam off: a jam stops without reversing", feed_result == 4 && !p.reversed && unjam_attempts == 0 && t < 5000);
   p = {}; p.jam_at = 0; p.jam_clears = false; start(3); t = run(); check("un-jam off: jam from the start stops in 1.5 s", feed_result == 4 && !p.reversed && portions_done == 0 && t < 1500);
   auto_unjam.state = true;
+  for (int limit : {0, 5}) {
+    unjam_limit.state = limit;
+    p = {}; p.jam_at = 0.5; p.jam_clears = false; start(3); t = run();
+    check(limit ? "limit of 5 un-jam attempts" : "limit of 0 un-jam attempts", feed_result == 4 && unjam_attempts == limit && t < 91000);
+  }
+  unjam_limit.state = 2;
+  p = {}; start(3); run(); check("full hopper is not low", !food_low() && portions_with_food == 3);
+  p = {}; p.food_until = 1; start(3); run(); check("food runs out during a feed: low", food_low() && portions_with_food == 1 && portions_done == 3);
+  p = {}; p.no_food = true; start(1); run(); check("no food at all: low", food_low());
+  p = {}; p.covered = true; start(2); run(); check("covered outlet is not low", !food_low());
+  p = {}; start(3); run([](uint32_t ms) { p.covered = ms > 4800 && ms < 10800; }); check("outlet covered in the middle is not low", !food_low() && portions_with_food == 2 && portions_covered == 1);
+  p = {}; start(6); run([](uint32_t ms) { if (ms > 7000) cancel_requested = true; }); check("cancelled feed is not low", !food_low());
   p = {}; p.dead_sensor = true; start(3); t = run(); check("rotation sensor dead: stops in 10 s", feed_result == 3 && t < 12000 && peak_current < 700);
   p = {}; start(6); run([](uint32_t ms) { if (ms > 7000) cancel_requested = true; }); check("cancel closes the outlet", feed_result == 2 && portions_done == 2 && p.pos >= 4950);
   p = {}; start(1); run([](uint32_t ms) { if (ms > 3000) cancel_requested = true; }); check("cancel in the last portion is reported", feed_result == 2 && portions_done == 1 && p.pos >= 4950);

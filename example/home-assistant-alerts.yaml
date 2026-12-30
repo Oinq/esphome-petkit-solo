@@ -23,6 +23,22 @@ automation:
         value_template: >-
           {{ is_state('switch.petkit_solo_meal_4_enabled', 'on')
              and states('time.petkit_solo_meal_4_time')[:5] == now().strftime('%H:%M') }}
+      - trigger: template
+        value_template: >-
+          {{ is_state('switch.petkit_solo_meal_5_enabled', 'on')
+             and states('time.petkit_solo_meal_5_time')[:5] == now().strftime('%H:%M') }}
+      - trigger: template
+        value_template: >-
+          {{ is_state('switch.petkit_solo_meal_6_enabled', 'on')
+             and states('time.petkit_solo_meal_6_time')[:5] == now().strftime('%H:%M') }}
+      - trigger: template
+        value_template: >-
+          {{ is_state('switch.petkit_solo_meal_7_enabled', 'on')
+             and states('time.petkit_solo_meal_7_time')[:5] == now().strftime('%H:%M') }}
+      - trigger: template
+        value_template: >-
+          {{ is_state('switch.petkit_solo_meal_8_enabled', 'on')
+             and states('time.petkit_solo_meal_8_time')[:5] == now().strftime('%H:%M') }}
     actions:
       - variables:
           started: "{{ now().timestamp() }}"

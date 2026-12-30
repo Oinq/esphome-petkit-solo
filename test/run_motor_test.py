@@ -27,9 +27,28 @@ battery = next(s for s in cfg["sensor"] if s.get("id") == "battery_voltage")
 assert [next(iter(f)) for f in battery["filters"]] == ["multiply", "lambda"], battery["filters"]
 assert "motor_state" in battery["filters"][1]["lambda"]
 print("PASS meal queue and battery filter")
+# Eight meals, each wired to its own switch, time and portions, and off on a new device.
+meals = [t for t in cfg["datetime"] if t["type"] == "time"]
+assert [t["id"] for t in meals] == [f"meal{n}_time_entity" for n in range(1, 9)]
+for n, t in enumerate(meals, 1):
+    step = t["on_time"][0]["if"]
+    assert step["condition"]["and"][0] == {"switch.is_on": f"meal{n}_enabled"}
+    assert step["then"][0]["script.execute"] == {"id": "scheduled_feed", "portions": f"return (int) id(meal{n}_portions).state;"}
+    assert t["name"] == f"Meal {n} time" and t["initial_value"] == "${meal%d_time}" % n
+    assert next(s for s in cfg["switch"] if s.get("id") == f"meal{n}_enabled")["restore_mode"] == "RESTORE_DEFAULT_OFF"
+assert queue["max_runs"] >= len(meals)
+# The clock chip's watchdog is switched off at boot and again after every write.
+code = next(s for s in cfg["script"] if s["id"] == "save_time_to_rtc")["then"][1]["lambda"]
+assert 0 < code.index("write_time()") < code.index("rtc_watchdog_off")
+# Every beep obeys Mute sounds.
+raw = (root / "petkit-solo.yaml").read_text()
+assert raw.count("rtttl.play") == 3 and raw.count("switch.is_off: mute_sounds") == 2 and raw.count("id(mute_sounds).state") == 1
+print("PASS eight meals, clock chip watchdog and mute")
 lam = re.sub(r"\$\{(\w+)\}", lambda m: str(cfg["substitutions"][m[1]]), lam)
 glob = "\n".join(f'{g["type"]} {g["id"]}{{{g.get("initial_value","")}}};' for g in cfg["globals"])
 src = (root / "test/motor_test.cpp").read_text().replace("//GLOBALS", glob).replace("//LAMBDA", lam)
+low = re.search(r"bool low = .*;", next(s for s in cfg["script"] if s["id"] == "feed_script").__str__().replace("\\n", "\n"))[0]
+src = src.replace("//LOW", low)
 
 
 def run(source):
@@ -45,7 +64,7 @@ def script(name):
 
 
 sched = (root / "test/schedule_test.cpp").read_text()
-# All four meals use the same once-per-local-minute guard.
+# All meals use the same once-per-local-minute guard.
 guards = {t["on_time"][0]["if"]["condition"]["and"][1]["lambda"] for t in cfg["datetime"] if t["type"] == "time" and "on_time" in t}
 assert len(guards) == 1, guards
 sched = sched.replace("//DUE", guards.pop())

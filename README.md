@@ -236,6 +236,9 @@ Use at your own risk. See the [licence](LICENSE).
 | 0.4.0: web page on one unit: login with the initial password after plugging in, own password, login again; locked after an update; password reset with the button; ~82–90 KB free heap with the Bluetooth proxy | ✅ |
 | 0.4.0: time zone list compared with the tz database for 54 places over 3 years, clock changes included | ✅ |
 | 0.4.1: installed over the air on both units; a scheduled 1-portion meal with food; a meal skipped during a manual feed leaves that feed at exactly its own portions | ✅ |
+| 0.5.0: installed over the air on one unit, settings of meals 1 to 4 and counters kept (81 % of the app partition and ~87 KB free heap with the Bluetooth proxy and the web page); a scheduled 1-portion meal with food from meal 5; the `esphome.feeder_food_dispensed` event | ✅ |
+| 0.5.0: partial food warning, un-jam limit and covered portions | simulated only |
+| 0.5.0: food low and fault events, *Mute sounds*, *Button beep*, LED option, several of the new meals on the same day | pending |
 | 0.4.1: pausing or skipping while a meal waits; a feeder running for days without Home Assistant; waiting for a covered outlet, *Bowl not emptied* and the reminders coming due; a real clock change (simulated) | pending |
 | 0.3.0: button gestures, clock chip without network, beeps, food low alarm, battery operation | pending |
 | Automatic un-jam in a real jam | pending (simulated only) |

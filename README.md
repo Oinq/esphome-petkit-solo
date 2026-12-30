@@ -6,6 +6,8 @@ Local, cloud-free firmware for the **PETKIT Fresh Element Solo** pet feeder, bui
 > **Status: 0.5.0, running on one feeder since 30 December 2026 (0.4.1 on another).** Un-jamming a real jam
 > has not been tested yet; see [Tested](#tested) before using it.
 
+Listed on [unshittify](https://unshittify.dev/p/esphome-petkit-solo/), a log of hardware made useful again by its owners.
+
 ## Features
 
 - Feeding by portions, stopped by the rotation sensor.

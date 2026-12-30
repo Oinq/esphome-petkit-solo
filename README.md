@@ -35,6 +35,8 @@ Local, cloud-free firmware for the **PETKIT Fresh Element Solo** pet feeder, bui
   not served and the result is `outlet_blocked`. *Bowl not emptied* turns on after an hour.
 - `Outlet blocked` when something covers the outlet for 2 s with the motor stopped.
 - Uses the clock chip on the board, so the schedule survives a restart without network.
+- *Restart if the firmware hangs* (on by default): the clock chip cuts the power after 10 minutes without a sign of life
+  and the feeder starts again. This backs up the ESP32's own watchdogs. A planned restart or update stops the countdown first.
 - Optional, off by default: feeding beep, food low alarm with hours, child lock, blocking feeds on a power fault,
   button beep, *Mute sounds*, and an LED that also shows the Home Assistant connection.
 - Home Assistant entities: *Feed now*, *Manual portions*, *Meal 1–8 time / portions /
@@ -72,7 +74,7 @@ the revision).
 
 GPIO 2, 12, 13 and 23 were documented by Triskae and lanrat and not checked here. lanrat also describes a V1.3 board
 (`D4-2_MAIN__V1.3_PCBA`, 8 MB flash, no coin cell) on which the clock chip's watchdog restarts the feeder every hour if
-it is left on. This firmware switches it off.
+nothing restarts the countdown. This firmware restarts it every minute, or stops it.
 
 Other board revisions may differ. Check yours before flashing.
 
@@ -129,6 +131,7 @@ Override any of these in `substitutions:`:
 | `max_unjam_attempts` | `2` | Initial value of *Maximum un-jam attempts* (0 to 5) |
 | `half_turn_ms` | `2500` | When a feed starts with the outlet open, a pulse sooner than this only closes it |
 | `grams_per_portion` | `10` | Initial value of *Grams per portion* |
+| `hang_restart_minutes` | `10` | Restart after this long without a sign of life (2 to 255) |
 | `outlet_wait` | `60min` | How long a meal waits for a covered outlet |
 
 Meals are **disabled** on a new device: enable them in Home Assistant or on the web page after setting

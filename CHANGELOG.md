@@ -11,8 +11,9 @@
   `esphome.feeder_fault`. Same names as in Triskae's configuration.
 - *Mute sounds*, *Button beep* and *LED shows Home Assistant connection*, all off by default.
 - *Last feed food sensor pulses*, for diagnosis.
-- The clock chip's 60 min watchdog is switched off again after every clock update. ESPHome versions up to at least
-  2026.10.2 could switch it back on at the first update after flashing.
+- *Restart if the firmware hangs* (on by default): the clock chip cuts the power if the firmware gives no sign of life
+  for 10 minutes. The stock firmware does the same after 60. Switched off, the countdown is stopped, also after a clock
+  update; ESPHome versions up to at least 2026.10.2 could start it again at the first update after flashing.
 - Pull-ups on the rotation and food sensor inputs, as in the stock firmware.
 
 ## 0.4.1 — 2026-12-29

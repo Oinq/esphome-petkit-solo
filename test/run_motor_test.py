@@ -11,6 +11,10 @@ L.add_multi_constructor("!", lambda l, s, n: l.construct_scalar(n) if isinstance
 cfg = yaml.load((root / "petkit-solo.yaml").read_text(), L)
 lam = next(i for i in cfg["interval"] if i["interval"] == "10ms")["then"][0]["lambda"]
 
+def script(name):
+    return next(s for s in cfg["script"] if s["id"] == name)["then"][0]["lambda"]
+
+
 # A meal waits for a running feed before anything else, and again before it decides. Only then may
 # it touch the counters. Pausing or skipping during the wait must count.
 queue = next(s for s in cfg["script"] if s["id"] == "scheduled_feed")
@@ -37,9 +41,18 @@ for n, t in enumerate(meals, 1):
     assert t["name"] == f"Meal {n} time" and t["initial_value"] == "${meal%d_time}" % n
     assert next(s for s in cfg["switch"] if s.get("id") == f"meal{n}_enabled")["restore_mode"] == "RESTORE_DEFAULT_OFF"
 assert queue["max_runs"] >= len(meals)
-# The clock chip's watchdog is switched off at boot and again after every write.
+# The clock chip's watchdog is set at boot, after every clock write and every minute, and stopped before a restart.
 code = next(s for s in cfg["script"] if s["id"] == "save_time_to_rtc")["then"][1]["lambda"]
-assert 0 < code.index("write_time()") < code.index("rtc_watchdog_off")
+assert 0 < code.index("write_time()") < code.index("rtc_watchdog")
+dog = script("rtc_watchdog")
+on, off = dog.split("} else {")
+assert [x.split(")")[0] for x in on.split("write_byte(")[1:]] == ["0x0E, 0x03", "0x0F, ${hang_restart_minutes}", "0x01, 0x11", "0x0E, 0x83"]
+assert "0x01, 0x00" in off and "0x83" not in off
+assert 2 <= int(cfg["substitutions"]["hang_restart_minutes"]) <= 255
+minute = next(i for i in cfg["interval"] if i["interval"] == "60s")["then"]
+assert {"script.execute": "rtc_watchdog"} in minute
+assert "0x0E, 0x03" in cfg["esphome"]["on_shutdown"][0]["lambda"]
+assert "rtc_watchdog" in cfg["esphome"]["on_boot"][1]["then"][0]["lambda"]
 # Every beep obeys Mute sounds.
 raw = (root / "petkit-solo.yaml").read_text()
 assert raw.count("rtttl.play") == 3 and raw.count("switch.is_off: mute_sounds") == 2 and raw.count("id(mute_sounds).state") == 1
@@ -57,10 +70,6 @@ def run(source):
         f.write_text(source)
         subprocess.run(["g++", "-std=c++20", "-Wall", "-Wno-unused-variable", "-o", d + "/t", str(f)], check=True)
         return subprocess.run([d + "/t"]).returncode
-
-
-def script(name):
-    return next(s for s in cfg["script"] if s["id"] == name)["then"][0]["lambda"]
 
 
 sched = (root / "test/schedule_test.cpp").read_text()

@@ -20,6 +20,7 @@ substitutions:
   half_turn_ms: "2500" # started with the outlet open: a pulse sooner than this only closes it
   default_manual_portions: "1"
   grams_per_portion: "10" # initial value; weigh 10 portions and set yours in Home Assistant
+  hang_restart_minutes: "10" # restart after this long without a sign of life (2 to 255)
   outlet_wait: 60min # how long a meal waits for a covered outlet to clear
   meal1_time: "07:00:00"
   meal2_time: "12:00:00"
@@ -38,6 +39,11 @@ esphome:
   project:
     name: oinq.petkit-solo
     version: 0.5.0
+  on_shutdown:
+    # A planned restart may start another firmware that knows nothing about the countdown: stop it.
+    - lambda: |-
+        id(rtc_time).write_byte(0x0E, 0x03);
+        id(rtc_time).write_byte(0x01, 0x00);
   on_boot:
     - priority: 800
       then:
@@ -48,7 +54,7 @@ esphome:
       then:
         - lambda: |-
             id(food_empty).publish_state(false);
-            id(rtc_watchdog_off).execute();
+            id(rtc_watchdog).execute();
             // Use the time zone last received from Home Assistant until it sends it again.
             esphome::time::ParsedTimezone zone{};
             auto zone_pref =
@@ -312,22 +318,29 @@ script:
                   message: !lambda |-
                     return "${friendly_name}: " + id(last_result).state + " (" + id(last_fault).state + ").";
 
-  # The stock firmware arms the clock chip's countdown as a 60 min watchdog that cuts the power
-  # (reported by lanrat on a V1.3 board). Nothing re-arms it here, so switch it off.
-  - id: rtc_watchdog_off
+  # The clock chip's countdown cuts the power when it ends (found by lanrat, confirmed on a Revision B
+  # board). The stock firmware uses it as a 60 min watchdog. Here it is started again every minute, so
+  # the feeder restarts if the firmware hangs. Switched off, the countdown is stopped.
+  - id: rtc_watchdog
     then:
       - lambda: |-
-          id(rtc_time).write_byte(0x0E, 0x03);
-          id(rtc_time).write_byte(0x01, 0x00);
+          id(rtc_time).write_byte(0x0E, 0x03); // stop
+          if (id(hang_restart).state) {
+            id(rtc_time).write_byte(0x0F, ${hang_restart_minutes});
+            id(rtc_time).write_byte(0x01, 0x11); // interrupt on, pulse mode: repeats until it restarts
+            id(rtc_time).write_byte(0x0E, 0x83); // start, one count per minute
+          } else {
+            id(rtc_time).write_byte(0x01, 0x00);
+          }
 
   - id: save_time_to_rtc
     then:
       - script.execute: roll_stats
       - lambda: |-
           id(rtc_time).write_time();
-          // Older ESPHome versions write back every register read at the start, the armed
-          // countdown included (found by Triskae). Switch it off again.
-          id(rtc_watchdog_off).execute();
+          // Older ESPHome versions write back every register read at the start, the countdown
+          // included (found by Triskae). Set it right again.
+          id(rtc_watchdog).execute();
           static bool saved = false;
           if (saved) return;
           saved = true;
@@ -711,6 +724,7 @@ interval:
   - interval: 60s
     then:
       - script.execute: roll_stats
+      - script.execute: rtc_watchdog
 
   # Optional alarm: 5 beeps every 30 s while the last feed found no food.
   - interval: 30s
@@ -968,6 +982,17 @@ switch:
     optimistic: true
     restore_mode: RESTORE_DEFAULT_OFF
     entity_category: config
+  - platform: template
+    id: hang_restart
+    name: Restart if the firmware hangs
+    icon: mdi:restart-alert
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    entity_category: config
+    on_turn_on:
+      - script.execute: rtc_watchdog
+    on_turn_off:
+      - script.execute: rtc_watchdog
   # The LED also blinks when Home Assistant is not connected, not only without Wi-Fi.
   - platform: template
     id: led_shows_ha

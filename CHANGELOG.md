@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0 — unreleased
+## 0.6.0 — 2026-12-31
 
 - Two power modes, chosen by the feeder itself (`packages/battery.yaml`, included in the release images). With mains
   power nothing changes. On batteries it sleeps between meals, wakes a minute before each one and connects to Home
@@ -12,7 +12,7 @@
   after the feed, until the feeder restarted. Meals were not affected.
 - The *Bluetooth proxy* switch, switched on while saving, takes effect when the power returns.
 
-## 0.5.0 — 2026-12-30
+## 0.5.0 — not released on its own, included in 0.6.0
 
 - Eight meals instead of four, each at any time. Meals 5 to 8 are off until you switch them on; meals 1 to 4 keep
   their settings.

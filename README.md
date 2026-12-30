@@ -3,8 +3,8 @@
 Local, cloud-free firmware for the **PETKIT Fresh Element Solo** pet feeder, built on
 [ESPHome](https://esphome.io). It reuses the feeder's own ESP32. No extra board is needed.
 
-> **Status: 0.5.0, running on one feeder since 30 December 2026 (0.4.1 on another).** Un-jamming a real jam
-> has not been tested yet; see [Tested](#tested) before using it.
+> **Status: 0.6.0, running on two feeders since 30 December 2026.** Un-jamming a real jam and running on real
+> batteries have not been tested yet; see [Tested](#tested) before using it.
 
 Listed on [unshittify](https://unshittify.dev/p/esphome-petkit-solo/), a log of hardware made useful again by its owners.
 
@@ -113,7 +113,7 @@ Install over the network from your own configuration with the remote package:
 
 ```yaml
 packages:
-  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.5.0
+  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.6.0
 ```
 
 ## Configuration
@@ -156,8 +156,8 @@ after the main one:
 
 ```yaml
 packages:
-  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.5.0
-  bluetooth_proxy: github://Oinq/esphome-petkit-solo/packages/bluetooth-proxy.yaml@v0.5.0
+  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.6.0
+  bluetooth_proxy: github://Oinq/esphome-petkit-solo/packages/bluetooth-proxy.yaml@v0.6.0
 ```
 
 - Active proxy with 3 connection slots; passive scanning (interval 320 ms, window 30 ms).
@@ -209,8 +209,8 @@ included in the release images. In your own configuration it is the package `pac
 
 ```yaml
 packages:
-  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.5.0
-  web_page: github://Oinq/esphome-petkit-solo/packages/web-page.yaml@v0.5.0
+  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.6.0
+  web_page: github://Oinq/esphome-petkit-solo/packages/web-page.yaml@v0.6.0
 ```
 
 First use:
@@ -285,6 +285,8 @@ Use at your own risk. See the [licence](LICENSE).
 | 0.5.0: partial food warning, un-jam limit and covered portions | simulated only |
 | 0.5.0: a real firmware hang, food low and fault events, *Mute sounds*, *Button beep*, LED option, several of the new meals on the same day | pending |
 | 0.6.0: battery saving on one unit with mains power and a **simulated** power cut: asleep after the configured delay, radio off; a scheduled 1-portion meal with food after waking from sleep, on time; 25 minutes of sleep in three stretches with the hang protection armed; Home Assistant connected again about 5 seconds after waking and kept the last values meanwhile; Bluetooth proxy back when the power returned (82.5 % of the app partition, ~84 KB free heap) | ✅ |
+| 0.6.0: installed over the air on both units (0.5.0 before it on one, 0.4.1 on the other), settings of meals 1 to 4 kept; a scheduled 1-portion meal with food from meal 5 on the second unit | ✅ |
+| 0.6.0: Bluetooth proxy keeps scanning after a real feed; the 0.4.1 behaviour (scan stops for good) reproduced in a test build and gone with the fix, over 38 connections in 8 minutes | ✅ |
 | 0.6.0: days of saving with an inaccurate clock, no Wi-Fi, no Home Assistant, clock changes, buttons, a failing clock chip and power returning at any moment | simulated only |
 | 0.6.0: **real batteries**: switching over without a restart, how long they last, the low battery level, a restart by the clock chip on batteries, waking with a button | pending |
 | 0.4.1: pausing or skipping while a meal waits; a feeder running for days without Home Assistant; waiting for a covered outlet, *Bowl not emptied* and the reminders coming due; a real clock change (simulated) | pending |

@@ -33,7 +33,11 @@ script:
           condition:
             ble.enabled:
           then:
+            # Without "continuous" the scan ends at the next connection, or after 5 minutes, for good.
             - esp32_ble_tracker.start_scan:
+                continuous: true
+          else: # switched off during the feed: scan again when it comes back
+            - lambda: "esp32_ble_tracker::global_esp32_ble_tracker->set_scan_continuous(true);"
   # Bluetooth was switched off to save the batteries: the switch below decides again.
   - id: !extend battery_saving_ended
     then:

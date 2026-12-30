@@ -56,6 +56,11 @@ assert "rtc_watchdog" in cfg["esphome"]["on_boot"][1]["then"][0]["lambda"]
 # Every beep obeys Mute sounds.
 raw = (root / "petkit-solo.yaml").read_text()
 assert raw.count("rtttl.play") == 3 and raw.count("switch.is_off: mute_sounds") == 2 and raw.count("id(mute_sounds).state") == 1
+# Bluetooth scanning must be continuous again after a feed; ESPHome's default is a single scan.
+proxy = yaml.load((root / "packages/bluetooth-proxy.yaml").read_text(), L)
+resume = next(x for x in proxy["script"] if "esp32_ble_tracker.start_scan" in str(x))["then"][0]["if"]
+assert resume["then"] == [{"esp32_ble_tracker.start_scan": {"continuous": True}}]
+assert "set_scan_continuous(true)" in resume["else"][0]["lambda"]
 print("PASS eight meals, clock chip watchdog and mute")
 lam = re.sub(r"\$\{(\w+)\}", lambda m: str(cfg["substitutions"][m[1]]), lam)
 glob = "\n".join(f'{g["type"]} {g["id"]}{{{g.get("initial_value","")}}};' for g in cfg["globals"])

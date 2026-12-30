@@ -8,6 +8,8 @@
   everything comes back within seconds.
 - *Power mode*, *Next wake* and the switch *Battery saving* (on by default).
 - Home Assistant keeps the last values while the feeder sleeps, instead of showing it as unavailable.
+- Bluetooth proxy: scanning continues after a feed. Before, it stopped for good at the next connection, or 5 minutes
+  after the feed, until the feeder restarted. Meals were not affected.
 - The *Bluetooth proxy* switch, switched on while saving, takes effect when the power returns.
 
 ## 0.5.0 — 2026-12-30

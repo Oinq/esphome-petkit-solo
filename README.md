@@ -35,6 +35,8 @@ Local, cloud-free firmware for the **PETKIT Fresh Element Solo** pet feeder, bui
   not served and the result is `outlet_blocked`. *Bowl not emptied* turns on after an hour.
 - `Outlet blocked` when something covers the outlet for 2 s with the motor stopped.
 - Uses the clock chip on the board, so the schedule survives a restart without network.
+- Optional [battery saving](#optional-battery-saving): without mains power the feeder sleeps between meals and still serves
+  them on time.
 - *Restart if the firmware hangs* (on by default): the clock chip cuts the power after 10 minutes without a sign of life
   and the feeder starts again. This backs up the ESP32's own watchdogs. A planned restart or update stops the countdown first.
 - Optional, off by default: feeding beep, food low alarm with hours, child lock, blocking feeds on a power fault,
@@ -133,6 +135,9 @@ Override any of these in `substitutions:`:
 | `grams_per_portion` | `10` | Initial value of *Grams per portion* |
 | `hang_restart_minutes` | `10` | Restart after this long without a sign of life (2 to 255) |
 | `outlet_wait` | `60min` | How long a meal waits for a covered outlet |
+| `battery_checkin_s`, `battery_retry_s` | `3600`, `10800` | Seconds between connections on batteries, and after one without Wi-Fi |
+| `battery_debounce_s` | `60` | Seconds without mains power before saving starts |
+| `battery_test` | `false` | `true` behaves as if the power were gone, to try the saving with mains power |
 
 Meals are **disabled** on a new device: enable them in Home Assistant or on the web page after setting
 the times and portions. Initial values only apply on first boot. After that the values set in Home Assistant
@@ -161,6 +166,39 @@ packages:
   Useful for troubleshooting or to make Home Assistant use another proxy.
 - Adds *Free heap* and *Largest free heap block* diagnostics. Measured on a Solo with
   ESPHome 2026.10.2: about 114 KB free, 90 KB largest block; image 76.5 % of the app partition.
+
+## Optional: battery saving
+
+Included in the release images. In your own configuration it is the package `packages/battery.yaml`:
+
+```yaml
+packages:
+  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.6.0
+  battery: github://Oinq/esphome-petkit-solo/packages/battery.yaml@v0.6.0
+```
+
+| | Mains power | Batteries |
+|---|---|---|
+| Meals on time | yes | yes |
+| Between meals | awake | asleep (light sleep, at most 9 minutes at a time) |
+| Wi-Fi and Home Assistant | always | once an hour and at every meal, for about 20 seconds |
+| Bluetooth proxy | on | off |
+| Web page and updates | always | for 5 minutes after pressing a button |
+| LED and sounds | your settings | off |
+
+- Saving starts after a minute without mains power and ends about 2 seconds after it returns.
+- *Power mode* is `mains`, `battery` or `battery_saving`. *Next wake* says when the feeder will connect again. If that
+  time passes and nothing changes, the batteries may be empty or Wi-Fi is missing: a good trigger for an alert.
+- Without Wi-Fi it gives up after 25 seconds and tries again after 3 hours, and at every meal.
+- It stays awake when the time is not known or the clock chip does not answer. Meals come before the batteries. It also
+  stays awake while a meal waits for a covered outlet, up to an hour, which costs energy.
+- While asleep, *Restart if the firmware hangs* waits 20 minutes instead of 10.
+- The *Battery saving* switch turns this off.
+- A press on a button wakes the feeder. A short press on the feed button also feeds, as always; use the Wi-Fi button to
+  open the web page or to update.
+
+How long a set of batteries lasts has not been measured, and the feeder has not run on real batteries with this firmware
+yet. See [Tested](#tested).
 
 ## Without Home Assistant: the web page
 
@@ -244,6 +282,9 @@ Use at your own risk. See the [licence](LICENSE).
 | 0.5.0: *Restart if the firmware hangs* on, 10 minutes: no restart in 25 minutes of normal running | ✅ |
 | 0.5.0: partial food warning, un-jam limit and covered portions | simulated only |
 | 0.5.0: a real firmware hang, food low and fault events, *Mute sounds*, *Button beep*, LED option, several of the new meals on the same day | pending |
+| 0.6.0: battery saving on one unit with mains power and a **simulated** power cut: asleep after the configured delay, radio off; a scheduled 1-portion meal with food after waking from sleep, on time; 25 minutes of sleep in three stretches with the hang protection armed; Home Assistant connected again about 5 seconds after waking and kept the last values meanwhile; Bluetooth proxy back when the power returned (82.5 % of the app partition, ~84 KB free heap) | ✅ |
+| 0.6.0: days of saving with an inaccurate clock, no Wi-Fi, no Home Assistant, clock changes, buttons, a failing clock chip and power returning at any moment | simulated only |
+| 0.6.0: **real batteries**: switching over without a restart, how long they last, the low battery level, a restart by the clock chip on batteries, waking with a button | pending |
 | 0.4.1: pausing or skipping while a meal waits; a feeder running for days without Home Assistant; waiting for a covered outlet, *Bowl not emptied* and the reminders coming due; a real clock change (simulated) | pending |
 | 0.3.0: button gestures, clock chip without network, beeps, food low alarm, battery operation | pending |
 | Automatic un-jam in a real jam | pending (simulated only) |

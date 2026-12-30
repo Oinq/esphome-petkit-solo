@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0 — unreleased
+
+- Two power modes, chosen by the feeder itself (`packages/battery.yaml`, included in the release images). With mains
+  power nothing changes. On batteries it sleeps between meals, wakes a minute before each one and connects to Home
+  Assistant once an hour and at every meal. Bluetooth, the LED and the sounds are off meanwhile. When the power returns
+  everything comes back within seconds.
+- *Power mode*, *Next wake* and the switch *Battery saving* (on by default).
+- Home Assistant keeps the last values while the feeder sleeps, instead of showing it as unavailable.
+- The *Bluetooth proxy* switch, switched on while saving, takes effect when the power returns.
+
 ## 0.5.0 — 2026-12-30
 
 - Eight meals instead of four, each at any time. Meals 5 to 8 are off until you switch them on; meals 1 to 4 keep

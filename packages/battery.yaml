@@ -68,6 +68,7 @@ script:
 
   # Back to normal: everything that was on before.
   - id: saving_restore
+    mode: restart
     then:
       - script.execute: saving_radio_on
       - lambda: |-
@@ -77,6 +78,22 @@ script:
           id(saving_ble_was_on) = false;
           id(rtc_watchdog).execute();
       - script.execute: battery_saving_ended
+      # Home Assistant connected while Bluetooth was off and got the wrong address for the proxy.
+      # Let it connect again, but not in the middle of a feed.
+      - delay: 5s
+      - wait_until:
+          condition:
+            lambda: "return !id(feed_script).is_running();"
+      - if:
+          condition:
+            lambda: |-
+              #ifdef USE_BLUETOOTH_PROXY
+              return !id(battery_mode) && esp32_ble::global_ble->is_active();
+              #else
+              return false;
+              #endif
+          then:
+            - script.execute: saving_goodbye
 
   # The clock chip is far more accurate than the ESP32 while it sleeps: set the time from it.
   - id: saving_read_clock

@@ -240,8 +240,10 @@ Use at your own risk. See the [licence](LICENSE).
 | 0.4.0: time zone list compared with the tz database for 54 places over 3 years, clock changes included | ✅ |
 | 0.4.1: installed over the air on both units; a scheduled 1-portion meal with food; a meal skipped during a manual feed leaves that feed at exactly its own portions | ✅ |
 | 0.5.0: installed over the air on one unit, settings of meals 1 to 4 and counters kept (81 % of the app partition and ~87 KB free heap with the Bluetooth proxy and the web page); a scheduled 1-portion meal with food from meal 5; the `esphome.feeder_food_dispensed` event | ✅ |
+| 0.5.0: the clock chip's countdown cuts the power on a Revision B board: armed for 3 minutes in a test build, the feeder restarted when it ended (`power-on event`) and came back by itself | ✅ |
+| 0.5.0: *Restart if the firmware hangs* on, 10 minutes: no restart in 25 minutes of normal running | ✅ |
 | 0.5.0: partial food warning, un-jam limit and covered portions | simulated only |
-| 0.5.0: food low and fault events, *Mute sounds*, *Button beep*, LED option, several of the new meals on the same day | pending |
+| 0.5.0: a real firmware hang, food low and fault events, *Mute sounds*, *Button beep*, LED option, several of the new meals on the same day | pending |
 | 0.4.1: pausing or skipping while a meal waits; a feeder running for days without Home Assistant; waiting for a covered outlet, *Bowl not emptied* and the reminders coming due; a real clock change (simulated) | pending |
 | 0.3.0: button gestures, clock chip without network, beeps, food low alarm, battery operation | pending |
 | Automatic un-jam in a real jam | pending (simulated only) |

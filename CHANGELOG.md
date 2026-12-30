@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0 — unreleased
+## 0.5.0 — 2026-12-30
 
 - Eight meals instead of four, each at any time. Meals 5 to 8 are off until you switch them on; meals 1 to 4 keep
   their settings.

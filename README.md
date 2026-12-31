@@ -295,7 +295,7 @@ Use at your own risk. See the [licence](LICENSE).
 | 0.6.2: low food warning when the outlet is covered in the last portion | simulated only |
 | 0.6.3: installed over the air on both units, settings kept; a scheduled 1-portion meal with food on each, at the same moment and on time | ✅ |
 | 0.6.3: ESPHome's own time zone code compared with Linux around every minute of three years, in seven time zones: no difference | ✅ |
-| 0.6.3: un-jam with one or more jams at any point of a feed, the jam event, meals on the days the clock changes in eight time zones, the food warning kept after a restart | simulated only |
+| 0.6.3: un-jam with one or more jams at any point of a feed, the jam event, meals on the days the clock changes in seven time zones, the food warning kept after a restart | simulated only |
 | 0.6.1: fallback time zone, several meals waiting for the same covered outlet, a meal with seconds while saving power | simulated only; the time zone also checked in the generated code |
 | 0.6.0: **real batteries**: switching over without a restart, how long they last, the low battery level, a restart by the clock chip on batteries, waking with a button | pending |
 | 0.4.1: pausing or skipping while a meal waits; a feeder running for days without Home Assistant; waiting for a covered outlet, *Bowl not emptied* and the reminders coming due; a real clock change (simulated) | pending |

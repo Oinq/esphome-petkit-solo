@@ -35,11 +35,13 @@ print("PASS meal queue and battery filter")
 # Eight meals, each wired to its own switch, time and portions, and off on a new device.
 meals = [t for t in cfg["datetime"] if t["type"] == "time"]
 assert [t["id"] for t in meals] == [f"meal{n}_time_entity" for n in range(1, 9)]
+serve = next(i for i in cfg["interval"] if "scheduled_feed" in str(i))
+assert serve["interval"] == "1s"
+serve = serve["then"][0]["lambda"]
 for n, t in enumerate(meals, 1):
-    step = t["on_time"][0]["if"]
-    assert step["condition"]["and"][0] == {"switch.is_on": f"meal{n}_enabled"}
-    assert step["then"][0]["script.execute"] == {"id": "scheduled_feed", "portions": f"return (int) id(meal{n}_portions).state;",
-                                                 "due_ms": "return millis();"}
+    assert "on_time" not in t  # one place serves the meals
+    row = f"{{id(meal{n}_enabled).state, at(*id(meal{n}_time_entity))"
+    assert serve.count(row + f", (int) id(meal{n}_portions).state}}") == 1 and script("publish_stats").count(row + "}") == 1
     assert t["name"] == f"Meal {n} time" and t["initial_value"] == "${meal%d_time}" % n
     assert next(s for s in cfg["switch"] if s.get("id") == f"meal{n}_enabled")["restore_mode"] == "RESTORE_DEFAULT_OFF"
 assert queue["max_runs"] >= len(meals)
@@ -74,7 +76,9 @@ lam = re.sub(r"\$\{(\w+)\}", lambda m: str(cfg["substitutions"][m[1]]), lam)
 glob = "\n".join(f'{g["type"]} {g["id"]}{{{g.get("initial_value","")}}};' for g in cfg["globals"])
 src = (root / "test/motor_test.cpp").read_text().replace("//GLOBALS", glob).replace("//LAMBDA", lam)
 low = re.search(r"bool low = .*;", next(s for s in cfg["script"] if s["id"] == "feed_script").__str__().replace("\\n", "\n"))[0]
-src = src.replace("//LOW", low)
+jam = next(x["if"]["condition"]["lambda"] for x in next(s for s in cfg["script"] if s["id"] == "send_detail_events")["then"]
+           if "feeder_jam" in str(x))
+src = src.replace("//LOW", low).replace("//JAM", jam)
 
 
 def run(source):
@@ -86,19 +90,15 @@ def run(source):
 
 
 sched = (root / "test/schedule_test.cpp").read_text()
-# All meals use the same once-per-local-minute guard.
-guards = {t["on_time"][0]["if"]["condition"]["and"][1]["lambda"] for t in cfg["datetime"] if t["type"] == "time" and "on_time" in t}
-assert len(guards) == 1, guards
-sched = sched.replace("//DUE", guards.pop())
+sched = sched.replace("//SERVE", serve)
 sched = sched.replace("//PUBLISH", script("publish_stats")).replace("//ROLL", script("roll_stats"))
 # The power saving package, with the real meal calculation.
 pack = yaml.load((root / "packages/battery.yaml").read_text(), L)
 tick = next(i for i in pack["interval"] if i["interval"] == "1s")["then"][0]["lambda"]
 assert pack["substitutions"]["battery_test"] == "false"
 tick = re.sub(r"\$\{(\w+)\}", lambda m: str(pack["substitutions"][m[1]]), tick)
-due = next(iter({t["on_time"][0]["if"]["condition"]["and"][1]["lambda"] for t in cfg["datetime"]}))
 power = (root / "test/battery_test.cpp").read_text()
-power = power.replace("//PUBLISH", script("publish_stats")).replace("//DUE", due).replace("//BATTERY", tick)
+power = power.replace("//PUBLISH", script("publish_stats")).replace("//SERVE", serve).replace("//BATTERY", tick)
 # Pins that wake the ESP32 must not use interrupts: a level interrupt would never stop firing.
 for pin in ("manual_feed_button", "wifi_button", "on_battery"):
     assert next(b for b in cfg["binary_sensor"] if b["id"] == pin)["use_interrupt"] is False

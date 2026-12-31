@@ -55,6 +55,17 @@ automation:
             The last meal was not confirmed
             ({{ states('sensor.petkit_solo_last_feed_result') }}). Check the bowl.
 
+  # Every jam, also one that cleared by itself: the amount may be different.
+  - alias: "PETKIT: motor jammed"
+    triggers:
+      - trigger: event
+        event_type: esphome.feeder_jam
+    actions:
+      - action: notify.notify
+        data:
+          title: Cat feeder
+          message: "{{ trigger.event.data.message }}"
+
   - alias: "PETKIT: outlet blocked"
     triggers:
       - trigger: state

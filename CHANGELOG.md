@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.3 — 2026-12-31
+
+- Un-jam: the portions are right again after a jam. When the motor jammed twice in a row, or just after a portion, it
+  turned back further than the turn that jammed, and the repeated turns counted as new portions. A feed could end as
+  `ok` with one or more portions too few.
+- New event `esphome.feeder_jam` at every jam, also when it cleared by itself, with a ready-made message: check the amount
+  in the bowl. `esphome.petkit_solo_feed` has `unjam_attempts`.
+- Daylight saving, spring: a meal at a time that is skipped that night is served, at the moment it would have been
+  without the change (2:30 becomes 3:30). Before, it was not served at all.
+- Daylight saving, autumn: a restart between the two 2:30s no longer serves that meal twice. *Next meal* is right on both
+  days.
+- *Food possibly empty* stays on after a restart. Before, a restart cleared it.
+- *Cancel feed* also works in the moment before the motor starts.
+
 ## 0.6.2 — 2026-12-31
 
 - *Food possibly empty* also turns on when a portion showed no food and the outlet was covered in the last portion of

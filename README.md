@@ -3,7 +3,7 @@
 Local, cloud-free firmware for the **PETKIT Fresh Element Solo** pet feeder, built on
 [ESPHome](https://esphome.io). It reuses the feeder's own ESP32. No extra board is needed.
 
-> **Status: 0.6.2, running on two feeders since 31 December 2026.** Un-jamming a real jam and running on real
+> **Status: 0.6.3, running on two feeders since 31 December 2026.** Un-jamming a real jam and running on real
 > batteries have not been tested yet; see [Tested](#tested) before using it.
 
 Listed on [unshittify](https://unshittify.dev/p/esphome-petkit-solo/), a log of hardware made useful again by its owners.
@@ -16,17 +16,19 @@ Listed on [unshittify](https://unshittify.dev/p/esphome-petkit-solo/), a log of 
   limit, a forward/reverse interlock and motor off at boot.
 - **Up to eight scheduled meals stored on the feeder**, each at any time of day. They keep running when Home Assistant
   is down. Time, portions and on/off are editable from Home Assistant or the feeder's web page and survive reboots.
+- Daylight saving: a meal at a time that is skipped that night (2:30) is served an hour later on the clock (3:30), a
+  time that comes twice is served once.
 - Time from NTP (`pool.ntp.org` by default) and from Home Assistant.
 - Result of every feed: `ok`, `no_food_detected` (the motor turned but the optical
   sensor saw no food), `motor_timeout`, `outlet_blocked`, `cancelled`, `interrupted` (the
   feeder restarted during the feed) or `refused_power`. The cause is in *Last fault*. Every
   result except `interrupted` is also sent as the Home Assistant event
   `esphome.petkit_solo_feed`.
-- Separate events with a ready-made `message`: `esphome.feeder_food_dispensed`, `esphome.feeder_food_low` and
-  `esphome.feeder_fault` (with `fault`: `BLOCK_DOOR`, `BLOCK_FOOD` or `GRAT_ERR`). The names match
+- Separate events with a ready-made `message`: `esphome.feeder_food_dispensed`, `esphome.feeder_food_low`,
+  `esphome.feeder_fault` (with `fault`: `BLOCK_DOOR`, `BLOCK_FOOD` or `GRAT_ERR`) and `esphome.feeder_jam`. The first three match
   [Triskae's configuration](https://github.com/Triskae/esphome-petkit-element-solo), so automations work with both.
 - Physical button: a short press feeds the manual portion count, or cancels the feed that is running. Holding it for 1.5 s feeds while it is held (up to the portion limit).
-- Automatic un-jam: when the motor current stays too high, the motor stops, turns back once and tries again (2 attempts by default, up to 5). With this switched off, a jam ends the feed at once.
+- Automatic un-jam: when the motor current stays too high, the motor stops, turns back once and tries again (2 attempts by default, up to 5). Turns that are repeated because of this do not count as portions. Every jam sends `esphome.feeder_jam`, also when it cleared by itself: check the amount in the bowl. With un-jam switched off, a jam ends the feed at once.
 - Supply and battery voltage, peak motor current and lowest supply voltage of the last feed, un-jam attempts and last restart reason.
 - A feed cut short by a restart is reported as `interrupted`. It is not repeated.
 - *Skip next meal* (once) and *Pause meals*; *Last feed time* and *Next meal*.
@@ -113,7 +115,7 @@ Install over the network from your own configuration with the remote package:
 
 ```yaml
 packages:
-  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.6.2
+  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.6.3
 ```
 
 ## Configuration
@@ -156,8 +158,8 @@ after the main one:
 
 ```yaml
 packages:
-  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.6.2
-  bluetooth_proxy: github://Oinq/esphome-petkit-solo/packages/bluetooth-proxy.yaml@v0.6.2
+  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.6.3
+  bluetooth_proxy: github://Oinq/esphome-petkit-solo/packages/bluetooth-proxy.yaml@v0.6.3
 ```
 
 - Active proxy with 3 connection slots; passive scanning (interval 320 ms, window 30 ms).
@@ -175,8 +177,8 @@ Included in the release images. In your own configuration it is the package `pac
 
 ```yaml
 packages:
-  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.6.2
-  battery: github://Oinq/esphome-petkit-solo/packages/battery.yaml@v0.6.2
+  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.6.3
+  battery: github://Oinq/esphome-petkit-solo/packages/battery.yaml@v0.6.3
 ```
 
 | | Mains power | Batteries |
@@ -209,8 +211,8 @@ included in the release images. In your own configuration it is the package `pac
 
 ```yaml
 packages:
-  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.6.2
-  web_page: github://Oinq/esphome-petkit-solo/packages/web-page.yaml@v0.6.2
+  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.6.3
+  web_page: github://Oinq/esphome-petkit-solo/packages/web-page.yaml@v0.6.3
 ```
 
 First use:
@@ -247,8 +249,8 @@ food or dispense too much.
 - Test with supervision and calibrate grams per portion with your food.
 - Watch the *Last feed result* and the `esphome.petkit_solo_feed` events.
 - Keep an independent way to notice missed meals. [example/home-assistant-alerts.yaml](example/home-assistant-alerts.yaml)
-  has two Home Assistant automations: one checks that every meal was confirmed, the other
-  warns when the outlet stays covered.
+  has Home Assistant automations for this: among others, one checks that every meal was confirmed and one warns when the
+  motor jammed.
 - If the feeder restarts when the motor starts (*Last feed result* `interrupted`, *Last
   restart reason* `power-on event`), try another power supply first. See
   [Troubleshooting](docs/flashing-guide.md#troubleshooting).
@@ -291,6 +293,9 @@ Use at your own risk. See the [licence](LICENSE).
 | 0.6.1: installed over the air on both units, settings kept; a scheduled 1-portion meal with food on each, one of them at 45 seconds past the minute, on time | ✅ |
 | 0.6.2: installed over the air on both units, settings kept; a scheduled 1-portion meal with food on each | ✅ |
 | 0.6.2: low food warning when the outlet is covered in the last portion | simulated only |
+| 0.6.3: installed over the air on both units, settings kept; a scheduled 1-portion meal with food on each, at the same moment and on time | ✅ |
+| 0.6.3: ESPHome's own time zone code compared with Linux around every minute of three years, in seven time zones: no difference | ✅ |
+| 0.6.3: un-jam with one or more jams at any point of a feed, the jam event, meals on the days the clock changes in eight time zones, the food warning kept after a restart | simulated only |
 | 0.6.1: fallback time zone, several meals waiting for the same covered outlet, a meal with seconds while saving power | simulated only; the time zone also checked in the generated code |
 | 0.6.0: **real batteries**: switching over without a restart, how long they last, the low battery level, a restart by the clock chip on batteries, waking with a button | pending |
 | 0.4.1: pausing or skipping while a meal waits; a feeder running for days without Home Assistant; waiting for a covered outlet, *Bowl not emptied* and the reminders coming due; a real clock change (simulated) | pending |

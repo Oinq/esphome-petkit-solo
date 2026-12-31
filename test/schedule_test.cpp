@@ -24,7 +24,7 @@ struct Clock { time_t t = 0; bool ok = true; ESPTime now() { auto n = ESPTime::f
 struct Text { std::string state; bool set = false; bool has_state() { return set; } void publish_state(const std::string &s) { state = s; set = true; } };
 struct Num { float state = 0; void publish_state(float v) { state = v; } };
 struct Bin { bool state = false; void publish_state(bool v) { state = v; } };
-struct Hm { int hour, minute, second = 0; };
+struct Hm { int hour, minute, second = 0; const Hm &operator*() const { return *this; } }; // ESPHome: id() is a pointer
 struct Script { void (*f)(); int n = 0; void execute() { n++; if (f) f(); } };
 void do_publish(); void do_roll();
 Script publish_stats{do_publish}, save_stats{nullptr}, roll_stats{do_roll};
@@ -40,8 +40,12 @@ void do_publish() {
 void do_roll() {
 //ROLL
 }
-bool due() {
-//DUE
+struct Portions { float state = 2; } meal1_portions, meal2_portions, meal3_portions, meal4_portions, meal5_portions, meal6_portions, meal7_portions, meal8_portions;
+uint32_t millis() { return 5000; }
+std::vector<time_t> meals_served;
+struct { void execute(int portions, uint32_t due_ms) { meals_served.push_back(local_time.t - (5000 - due_ms) / 1000); } } scheduled_feed;
+void serve() {
+//SERVE
 }
 int bad = 0;
 time_t local(int y, int mo, int d, int h, int mi) { tm c{}; c.tm_year = y - 1900; c.tm_mon = mo - 1; c.tm_mday = d; c.tm_hour = h; c.tm_min = mi; c.tm_isdst = -1; return mktime(&c); }
@@ -75,10 +79,68 @@ int main() {
   desiccant_days.state = 0; at(local(2027, 3, 1, 0, 0)); check("0 days switches a reminder off", !desiccant_due.state && std::isnan(desiccant_left.state));
   auto before = stats; local_time.ok = false; local_time.t += 86400 * 40; roll_stats.execute(); check("no clock: nothing is reset", stats == before);
   local_time.ok = true;
-  time_t first = local(2027, 10, 31, 1, 30) + 3600; // 2:30 comes twice that night
-  auto serve = [](time_t t) { local_time.t = t; auto n = local_time.now(); return due() && n.hour == 2 && n.minute == 30; };
-  check("2:30 is served the first time", serve(first));
-  check("2:30 again an hour later is not", !serve(first + 3600));
-  check("2:30 the next day is served", serve(first + 3600 + 86400));
+  // Every second of the days around a clock change, in several time zones: each meal once a day, and "Next meal"
+  // always says when the next one comes. `step` skips seconds, as when the ESP32 is busy or asleep.
+  Hm *times[] = {&meal1_time_entity, &meal2_time_entity, &meal3_time_entity, &meal4_time_entity, &meal5_time_entity, &meal6_time_entity, &meal7_time_entity, &meal8_time_entity};
+  Bin *on[] = {&meal1_enabled, &meal2_enabled, &meal3_enabled, &meal4_enabled, &meal5_enabled, &meal6_enabled, &meal7_enabled, &meal8_enabled};
+  const Hm wanted[] = {{0, 0}, {0, 30}, {1, 0}, {1, 59, 59}, {2, 0}, {2, 30, 45}, {3, 0}, {3, 30, 45}};
+  for (int i = 0; i < 8; i++) { *times[i] = wanted[i]; on[i]->state = true; }
+  auto simulate = [&](time_t from, time_t to, int step) {
+    meals_served.clear();
+    std::vector<std::pair<time_t, uint32_t>> said;
+    local_time.t = from - 86400 * 2; serve(); // a jump in time: starts from there
+    meals_served.clear();
+    for (local_time.t = from - 1; local_time.t < to; local_time.t += step) {
+      serve();
+      if (local_time.t % 60 < step) { roll_stats.execute(); said.push_back({local_time.t, next_meal_ts}); }
+    }
+    bool ok = true;
+    for (auto &[when, next] : said) {
+      auto real = std::upper_bound(meals_served.begin(), meals_served.end(), when);
+      if (real != meals_served.end() && (uint32_t) *real != next) ok = false;
+    }
+    return ok;
+  };
+  struct { const char *name, *tz; int y, mo, d, meals; } zones[] = {
+      {"Brussels, spring", "CET-1CEST,M3.5.0,M10.5.0/3", 2027, 3, 28, 8}, {"Brussels, autumn", "CET-1CEST,M3.5.0,M10.5.0/3", 2027, 10, 31, 8},
+      {"Lisbon, spring", "WET0WEST,M3.5.0/1,M10.5.0", 2027, 3, 28, 8}, {"Lisbon, autumn", "WET0WEST,M3.5.0/1,M10.5.0", 2027, 10, 31, 8},
+      {"Azores, spring at midnight", "<-01>1<+00>,M3.5.0/0,M10.5.0/1", 2027, 3, 28, 8}, {"Azores, autumn", "<-01>1<+00>,M3.5.0/0,M10.5.0/1", 2027, 10, 31, 8},
+      {"New York, spring", "EST5EDT,M3.2.0,M11.1.0", 2027, 3, 14, 8}, {"New York, autumn", "EST5EDT,M3.2.0,M11.1.0", 2027, 11, 7, 8},
+      {"Sydney, spring", "AEST-10AEDT,M10.1.0,M4.1.0/3", 2027, 10, 3, 8}, {"Sydney, autumn", "AEST-10AEDT,M10.1.0,M4.1.0/3", 2027, 4, 4, 8},
+      {"Lord Howe, spring", "<+1030>-10:30<+11>-11,M10.1.0,M4.1.0", 2027, 10, 3, 8}, {"Lord Howe, autumn", "<+1030>-10:30<+11>-11,M10.1.0,M4.1.0", 2027, 4, 4, 8},
+      {"Cairo, spring at midnight", "EET-2EEST,M4.5.5/0,M10.5.4/24", 2027, 4, 30, 8}, {"Cairo, autumn", "EET-2EEST,M4.5.5/0,M10.5.4/24", 2027, 10, 28, 8},
+      {"Dubai, no change", "<+04>-4", 2027, 3, 28, 8}};
+  for (auto &z : zones) for (int step : {1, 7, 540}) {
+    setenv("TZ", z.tz, 1); tzset();
+    time_t from = local(z.y, z.mo, z.d - 1, 12, 0), to = local(z.y, z.mo, z.d + 2, 12, 0);
+    bool said = simulate(from, to, step);
+    char b[100]; snprintf(b, sizeof b, "%s, every %d s: %d meals", z.name, step, (int) meals_served.size());
+    check(b, meals_served.size() == 3 * 8 && said);
+  }
+  setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1); tzset();
+  for (int i = 0; i < 8; i++) on[i]->state = i == 5; // only 2:30:45
+  simulate(local(2027, 3, 27, 12, 0), local(2027, 3, 28, 12, 0), 1);
+  check("2:30:45 does not exist: served at 3:30:45", meals_served.size() == 1 && meals_served[0] == local(2027, 3, 28, 3, 30) + 45);
+  simulate(local(2027, 10, 30, 12, 0), local(2027, 10, 31, 12, 0), 1);
+  check("2:30:45 comes twice: the first one", meals_served.size() == 1 && meals_served[0] == local(2027, 10, 31, 1, 30) + 3645);
+  // Restarted between the two: a new feeder knows nothing about the first.
+  meals_served.clear(); local_time.t = local(2027, 10, 31, 1, 30) + 3600 * 2 - 600; serve();
+  for (int i = 0; i < 2000; i++) { local_time.t++; serve(); }
+  check("restarted before the second one: not served", meals_served.empty());
+  for (int i = 0; i < 8; i++) { *times[i] = {i * 3, 0}; on[i]->state = true; }
+  simulate(local(2027, 1, 1, 0, 0), local(2028, 1, 1, 0, 0), 60);
+  check("a whole year: 8 meals every day", meals_served.size() == 365 * 8);
+  // The clock is corrected.
+  for (int i = 0; i < 8; i++) on[i]->state = i == 4; // 12:00
+  auto noon = local(2027, 6, 1, 12, 0);
+  auto to = [&](time_t t) { local_time.t = t; serve(); };
+  meals_served.clear(); to(noon - 60); to(noon + 5); to(noon - 5); to(noon); to(noon + 5); to(noon + 6);
+  check("set back a few seconds: once", meals_served.size() == 1);
+  to(noon - 3600); for (time_t t = noon - 3600; t < noon + 60; t += 10) to(t);
+  check("set back an hour: once", meals_served.size() == 1);
+  meals_served.clear(); to(noon + 86400 - 3600); to(noon + 86400 + 3600);
+  check("set forward an hour over a meal: not served", meals_served.empty());
+  to(noon + 2 * 86400 - 600); to(noon + 2 * 86400 + 200);
+  check("busy or asleep for 13 minutes: served", meals_served.size() == 1);
   printf("%d failures\n", bad); return bad != 0;
 }

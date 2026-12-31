@@ -1,5 +1,5 @@
 // Runs the real power saving lambda from packages/battery.yaml, together with the real publish_stats
-// and meal guard, against a simulated feeder: days of sleep with an inaccurate clock, power that comes
+// and meal schedule, against a simulated feeder: days of sleep with an inaccurate clock, power that comes
 // and goes, no Wi-Fi, buttons and daylight saving time.
 #include <algorithm>
 #include <array>
@@ -39,11 +39,13 @@ struct Clock {
 struct Text { std::string state; bool set = false; bool has_state() { return set; } void publish_state(const std::string &s) { state = s; set = true; } };
 struct Num { float state = 0; void publish_state(float v) { state = v; } };
 struct Bin { bool state = false; void publish_state(bool v) { state = v; } };
-struct Hm { int hour, minute, second = 0; };
+struct Hm { int hour, minute, second = 0; const Hm &operator*() const { return *this; } }; // ESPHome: id() is a pointer
 struct Script { std::function<void()> f; bool running = false; int n = 0; void execute() { n++; if (f) f(); } bool is_running() { return running; } };
 struct Sleep { void execute(int seconds); } saving_sleep;
 void do_publish();
-Script publish_stats{do_publish}, save_stats, roll_stats{do_publish}, feed_script, scheduled_feed;
+Script publish_stats{do_publish}, save_stats, roll_stats{do_publish}, feed_script;
+void meal_due(int portions, uint32_t due_ms);
+struct { bool is_running() { return false; } void execute(int portions, uint32_t due_ms) { meal_due(portions, due_ms); } } scheduled_feed;
 Text last_feed_time, next_meal, power_mode, next_wake;
 Num portions_today, food_today, food_month, desiccant_left, cleaning_left, desiccant_days{30}, cleaning_days{14};
 Bin desiccant_due, cleaning_due, meal1_enabled{true}, meal2_enabled{true}, meal3_enabled{true}, meal4_enabled, meal5_enabled, meal6_enabled, meal7_enabled, meal8_enabled, skip_next_meal, pause_meals;
@@ -67,9 +69,6 @@ Script saving_read_clock{[] { saving_clock_ok = chip_ok; if (chip_ok) sys_t = st
 
 void do_publish() {
 //PUBLISH
-}
-bool due() {
-//DUE
 }
 void battery_tick() {
 //BATTERY
@@ -95,29 +94,21 @@ void Sleep::execute(int seconds) {
   real_t = wake;
   saving_read_clock.execute();
 }
-// The meal trigger of ESPHome: every second since the last check, at most 15 minutes back.
-time_t last_check = 0;
+struct Portions { float state = 2; } meal1_portions, meal2_portions, meal3_portions, meal4_portions, meal5_portions, meal6_portions, meal7_portions, meal8_portions;
 double feed_end = 0;
+void meal_due(int portions, uint32_t due_ms) {
+  served.push_back({real_t, sys_t - (tick_ms - due_ms) / 1000});
+  feed_script.running = true;
+  feed_end = real_t + 20;
+}
+void serve() {
+//SERVE
+}
 void second() {
   real_t += 1; sys_t += 1; tick_ms += 1000; awake_s += 1;
   if (power_at != 0 && real_t >= power_at) on_battery.state = false;
   if (feed_script.running && real_t >= feed_end) feed_script.running = false;
-  time_t now = (time_t) sys_t;
-  Hm *times[] = {&meal1_time_entity, &meal2_time_entity, &meal3_time_entity, &meal4_time_entity};
-  Bin *on[] = {&meal1_enabled, &meal2_enabled, &meal3_enabled, &meal4_enabled};
-  if (sys_ok) {
-    if (last_check != 0 && now > last_check && now - last_check <= 900)
-      for (time_t t = last_check + 1; t <= now; t++) {
-        auto c = ESPTime::from_epoch_local(t);
-        for (int i = 0; i < 4; i++)
-          if (on[i]->state && c.second == times[i]->second && c.hour == times[i]->hour && c.minute == times[i]->minute && due()) {
-            served.push_back({real_t, (double) t});
-            feed_script.running = true;
-            feed_end = real_t + 20;
-          }
-      }
-    if (now > last_check || last_check - now > 900) last_check = now;
-  }
+  serve();
   if (tick_ms % 60000 == 0) publish_stats.execute();
   int before = saving_phase;
   battery_tick();
@@ -125,7 +116,7 @@ void second() {
 }
 void until(double t) { while (real_t < t) second(); }
 time_t local(int y, int mo, int d, int h, int mi) { tm c{}; c.tm_year = y - 1900; c.tm_mon = mo - 1; c.tm_mday = d; c.tm_hour = h; c.tm_min = mi; c.tm_isdst = -1; return mktime(&c); }
-void jump(time_t t) { real_t = sys_t = t; last_check = t; served.clear(); asleep_s = awake_s = 0; sleeps = wakes = 0; publish_stats.execute(); }
+void jump(time_t t) { real_t = sys_t = t; served.clear(); asleep_s = awake_s = 0; sleeps = wakes = 0; publish_stats.execute(); }
 double worst() { double w = 0; for (auto &s : served) w = std::max(w, std::fabs(s.first - s.second)); return w; }
 int main() {
   setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1); tzset();
@@ -158,6 +149,8 @@ int main() {
   jump(local(2027, 3, 27, 21, 0)); until(local(2027, 3, 28, 21, 0));
   check("into summer time: 3 meals on time", served.size() == 3 && worst() <= 2 && ESPTime::from_epoch_local(served[0].first).hour == 7);
   meal4_enabled.state = true;
+  jump(local(2028, 3, 25, 21, 0)); until(local(2028, 3, 26, 21, 0));
+  check("into summer time: 2:30 is served at 3:30, 4 meals on time", served.size() == 4 && worst() <= 2 && ESPTime::from_epoch_local(served[0].first).hour == 3);
   jump(local(2027, 10, 30, 21, 0)); until(local(2027, 10, 31, 21, 0));
   check("into winter time: 2:30 once, 4 meals on time", served.size() == 4 && worst() <= 2);
   meal4_enabled.state = false;

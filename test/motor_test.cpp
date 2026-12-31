@@ -15,7 +15,6 @@ Adc motor_current, supply_adc;
 struct Num { float state = 2; } unjam_limit;
 //GLOBALS
 bool food_low() {
-  bool blocked = last_portion_covered;
 //LOW
   return low;
 }
@@ -97,6 +96,10 @@ int main() {
   p = {}; p.no_food = true; start(1); run(); check("no food at all: low", food_low());
   p = {}; p.covered = true; start(2); run(); check("covered outlet is not low", !food_low());
   p = {}; start(3); run([](uint32_t ms) { p.covered = ms > 4800 && ms < 10800; }); check("outlet covered in the middle is not low", !food_low() && portions_with_food == 2 && portions_covered == 1);
+  // Something that covers the outlet during a portion looks like food in that portion; the next ones are covered.
+  p = {}; p.no_food = true; start(3); run([](uint32_t ms) { p.covered = ms > 8000; }); check("none, covering, covered: low", food_low() && portions_with_food == 1 && portions_covered == 1 && last_portion_covered);
+  p = {}; p.food_until = 1; start(4); run([](uint32_t ms) { p.covered = ms > 13000; }); check("food, none, covering, covered: low", food_low() && portions_with_food == 2 && portions_covered == 1 && last_portion_covered);
+  p = {}; start(3); run([](uint32_t ms) { p.covered = ms > 8000; }); check("food, food, covered: not low", !food_low() && portions_with_food == 2 && portions_covered == 1 && last_portion_covered);
   p = {}; start(6); run([](uint32_t ms) { if (ms > 7000) cancel_requested = true; }); check("cancelled feed is not low", !food_low());
   p = {}; p.dead_sensor = true; start(3); t = run(); check("rotation sensor dead: stops in 10 s", feed_result == 3 && t < 12000 && peak_current < 700);
   p = {}; start(6); run([](uint32_t ms) { if (ms > 7000) cancel_requested = true; }); check("cancel closes the outlet", feed_result == 2 && portions_done == 2 && p.pos >= 4950);

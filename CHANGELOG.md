@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2 — 2026-12-31
+
+- *Food possibly empty* also turns on when a portion showed no food and the outlet was covered in the last portion of
+  the same feed. Before, that feed was not checked at all and could even switch the warning off.
+
 ## 0.6.1 — 2026-12-31
 
 - `timezone` now works without Home Assistant. Before, the feeder used the time zone of the computer that built the

@@ -1,0 +1,46 @@
+# Builds the images and publishes a release for every version tag that has notes in .github/releases.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the tag
+        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY.git" src
+      - name: Check the version
+        working-directory: src
+        run: |
+          test -s ".github/releases/$GITHUB_REF_NAME.md"
+          grep -qx "    version: ${GITHUB_REF_NAME#v}" petkit-solo.yaml
+      - name: Install ESPHome
+        run: |
+          python3 -m venv venv
+          venv/bin/pip install --quiet esphome==2026.12.3 pyyaml
+      - name: Run the tests
+        working-directory: src
+        run: ../venv/bin/python test/run_motor_test.py
+      - name: Build the images
+        working-directory: src/example
+        run: ../../venv/bin/esphome compile petkit-solo.yaml
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          build=src/example/.esphome/build/petkit-solo
+          mkdir out
+          for kind in factory ota; do
+            cp "$(find "$build" -name "firmware.$kind.bin" | head -n 1)" "out/petkit-solo-$version-$kind.bin"
+          done
+          cp "src/.github/releases/$GITHUB_REF_NAME.md" notes.md
+          { printf '\nSHA-256:\n```\n'; (cd out && sha256sum *.bin); printf '```\n'; } >> notes.md
+          gh release create "$GITHUB_REF_NAME" out/*.bin --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md

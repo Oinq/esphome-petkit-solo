@@ -22,7 +22,8 @@ steps = queue["then"]
 assert queue["mode"] == "queued" and [next(iter(x)) for x in steps] == ["script.wait", "if", "script.wait", "if"]
 wait, decide = steps[1]["if"], steps[3]["if"]
 assert "portions_done" not in str(wait) and "target_portions" not in str(wait)
-until = next(x["wait_until"] for x in wait["then"] if "wait_until" in x)["condition"]["lambda"]
+waiting = next(x["wait_until"] for x in wait["then"] if "wait_until" in x)
+until = waiting["condition"]["lambda"]
 for text in (until, decide["condition"]["lambda"]):
     assert "pause_meals" in text and "skip_next_meal" in text
 assert [next(iter(x)) for x in decide["else"]] == ["script.execute", "script.wait"]
@@ -37,10 +38,17 @@ assert [t["id"] for t in meals] == [f"meal{n}_time_entity" for n in range(1, 9)]
 for n, t in enumerate(meals, 1):
     step = t["on_time"][0]["if"]
     assert step["condition"]["and"][0] == {"switch.is_on": f"meal{n}_enabled"}
-    assert step["then"][0]["script.execute"] == {"id": "scheduled_feed", "portions": f"return (int) id(meal{n}_portions).state;"}
+    assert step["then"][0]["script.execute"] == {"id": "scheduled_feed", "portions": f"return (int) id(meal{n}_portions).state;",
+                                                 "due_ms": "return millis();"}
     assert t["name"] == f"Meal {n} time" and t["initial_value"] == "${meal%d_time}" % n
     assert next(s for s in cfg["switch"] if s.get("id") == f"meal{n}_enabled")["restore_mode"] == "RESTORE_DEFAULT_OFF"
 assert queue["max_runs"] >= len(meals)
+# Time zone at start: ESPHome uses the zone of the last source, and one without `timezone` gets the zone of the
+# computer that builds it. Only Home Assistant's may be without, or its own zone would never be applied.
+clocks = cfg["time"]
+assert [c["platform"] for c in clocks if "timezone" not in c] == ["homeassistant"]
+assert {c["timezone"] for c in clocks if "timezone" in c} == {"${timezone}"} and "timezone" in clocks[-1]
+print("PASS time zone at start")
 # The clock chip's watchdog is set at boot, after every clock write and every minute, and stopped before a restart.
 code = next(s for s in cfg["script"] if s["id"] == "save_time_to_rtc")["then"][1]["lambda"]
 assert 0 < code.index("write_time()") < code.index("rtc_watchdog")
@@ -94,4 +102,8 @@ power = power.replace("//PUBLISH", script("publish_stats")).replace("//DUE", due
 # Pins that wake the ESP32 must not use interrupts: a level interrupt would never stop firing.
 for pin in ("manual_feed_button", "wifi_button", "on_battery"):
     assert next(b for b in cfg["binary_sensor"] if b["id"] == pin)["use_interrupt"] is False
-raise SystemExit(run(src) | run(sched) | run(power))
+outlet = (root / "test/queue_test.cpp").read_text()
+outlet = outlet.replace("//WAIT", wait["condition"]["lambda"]).replace("//UNTIL", until)
+outlet = outlet.replace("//TIMEOUT", waiting["timeout"].replace("${outlet_wait}", cfg["substitutions"]["outlet_wait"]))
+outlet = outlet.replace("//DECIDE", decide["condition"]["lambda"])
+raise SystemExit(run(src) | run(sched) | run(power) | run(outlet))

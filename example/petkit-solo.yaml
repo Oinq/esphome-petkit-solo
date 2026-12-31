@@ -13,9 +13,9 @@ packages:
   web_page: !include ../packages/web-page.yaml
   battery: !include ../packages/battery.yaml
   # In your own configuration, use the remote package instead:
-  # petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.6.0
-  # web_page: github://Oinq/esphome-petkit-solo/packages/web-page.yaml@v0.6.0
-  # battery: github://Oinq/esphome-petkit-solo/packages/battery.yaml@v0.6.0
+  # petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.6.1
+  # web_page: github://Oinq/esphome-petkit-solo/packages/web-page.yaml@v0.6.1
+  # battery: github://Oinq/esphome-petkit-solo/packages/battery.yaml@v0.6.1
 
 esphome:
   name_add_mac_suffix: true

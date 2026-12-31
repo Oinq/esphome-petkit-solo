@@ -39,7 +39,7 @@ struct Clock {
 struct Text { std::string state; bool set = false; bool has_state() { return set; } void publish_state(const std::string &s) { state = s; set = true; } };
 struct Num { float state = 0; void publish_state(float v) { state = v; } };
 struct Bin { bool state = false; void publish_state(bool v) { state = v; } };
-struct Hm { int hour, minute; };
+struct Hm { int hour, minute, second = 0; };
 struct Script { std::function<void()> f; bool running = false; int n = 0; void execute() { n++; if (f) f(); } bool is_running() { return running; } };
 struct Sleep { void execute(int seconds); } saving_sleep;
 void do_publish();
@@ -110,7 +110,7 @@ void second() {
       for (time_t t = last_check + 1; t <= now; t++) {
         auto c = ESPTime::from_epoch_local(t);
         for (int i = 0; i < 4; i++)
-          if (on[i]->state && c.second == 0 && c.hour == times[i]->hour && c.minute == times[i]->minute && due()) {
+          if (on[i]->state && c.second == times[i]->second && c.hour == times[i]->hour && c.minute == times[i]->minute && due()) {
             served.push_back({real_t, (double) t});
             feed_script.running = true;
             feed_end = real_t + 20;
@@ -178,6 +178,14 @@ int main() {
   // Meals close together: 13:00 and 13:02.
   meal4_enabled.state = true; meal4_time_entity = {13, 2}; jump(local(2027, 1, 9, 12, 0)); until(real_t + 7200);
   check("two meals 2 minutes apart are both served", served.size() == 2 && worst() <= 2);
+  meal4_enabled.state = false;
+  // A meal with seconds, also when the hourly connection ends around it.
+  meal4_enabled.state = true; bool seconds_ok = true;
+  for (int start = 0; start < 60; start++) {
+    meal4_time_entity = {15, start, 45}; jump(local(2027, 1, 9, 14, 0)); until(local(2027, 1, 9, 16, 5));
+    seconds_ok &= served.size() == 1 && worst() <= 2;
+  }
+  check("a meal at 45 seconds past the minute is on time", seconds_ok);
   meal4_enabled.state = false;
   // The clock chip fails while asleep.
   jump(local(2027, 1, 10, 9, 0)); until(real_t + 600); chip_ok = false; until(real_t + 1200); n = sleeps; until(real_t + 500);

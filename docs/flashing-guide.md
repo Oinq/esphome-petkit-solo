@@ -137,7 +137,7 @@ bootloader again and write it at `0x0`:
 
 ```sh
 esptool --port /dev/ttyUSB0 --baud 460800 --before no-reset --after no-reset \
-  write-flash 0x0 petkit-solo-0.6.0-factory.bin
+  write-flash 0x0 petkit-solo-0.6.1-factory.bin
 ```
 
 Do not run `erase-flash` and do not force `--flash-size`. The command must end with

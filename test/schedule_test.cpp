@@ -24,7 +24,7 @@ struct Clock { time_t t = 0; bool ok = true; ESPTime now() { auto n = ESPTime::f
 struct Text { std::string state; bool set = false; bool has_state() { return set; } void publish_state(const std::string &s) { state = s; set = true; } };
 struct Num { float state = 0; void publish_state(float v) { state = v; } };
 struct Bin { bool state = false; void publish_state(bool v) { state = v; } };
-struct Hm { int hour, minute; };
+struct Hm { int hour, minute, second = 0; };
 struct Script { void (*f)(); int n = 0; void execute() { n++; if (f) f(); } };
 void do_publish(); void do_roll();
 Script publish_stats{do_publish}, save_stats{nullptr}, roll_stats{do_roll};
@@ -57,6 +57,11 @@ int main() {
   at(local(2026, 12, 29, 7, 0)); check("eight meals: 9:30 after 7:00", next_meal.state == iso(local(2026, 12, 29, 9, 30)));
   at(local(2026, 12, 29, 20, 0)); check("eight meals: 23:15 after 20:00", next_meal.state == iso(local(2026, 12, 29, 23, 15)));
   meal5_enabled.state = meal6_enabled.state = meal7_enabled.state = meal8_enabled.state = false;
+  meal1_time_entity.second = 45;
+  at(local(2026, 12, 29, 7, 0) + 10); check("7:00:45 is still today at 7:00:10", next_meal.state == iso(local(2026, 12, 29, 7, 0) + 45));
+  at(local(2026, 12, 29, 7, 0) + 45); check("and served at 7:00:45: then 13:00", next_meal.state == iso(local(2026, 12, 29, 13, 0)));
+  at(local(2027, 3, 27, 21, 0)); check("7:00:45 into summer time", next_meal.state == iso(local(2027, 3, 28, 7, 0) + 45));
+  meal1_time_entity.second = 0;
   pause_meals.state = true; at(local_time.t); check("paused: none", next_meal.state.empty()); pause_meals.state = false;
   at(local(2027, 3, 27, 21, 0)); check("into summer time, 7:00 local", next_meal.state == iso(local(2027, 3, 28, 7, 0)));
   at(local(2027, 10, 30, 21, 0)); check("into winter time, 7:00 local", next_meal.state == iso(local(2027, 10, 31, 7, 0)));

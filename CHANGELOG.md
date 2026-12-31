@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.1 — 2026-12-31
+
+- `timezone` now works without Home Assistant. Before, the feeder used the time zone of the computer that built the
+  firmware until Home Assistant sent its own or a *Time zone* was chosen on the web page, so meals could run at the
+  wrong hour.
+- *Next meal* includes the seconds of the meal time. Before, a meal at 7:00:45 counted as 7:00:00, and on batteries the
+  feeder could fall asleep just before it and serve it late.
+- With a covered outlet, every meal waits at most an hour from its own time. Before, a meal that was queued behind
+  another waiting meal got a new hour.
+
 ## 0.6.0 — 2026-12-31
 
 - Two power modes, chosen by the feeder itself (`packages/battery.yaml`, included in the release images). With mains

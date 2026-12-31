@@ -3,7 +3,7 @@
 Local, cloud-free firmware for the **PETKIT Fresh Element Solo** pet feeder, built on
 [ESPHome](https://esphome.io). It reuses the feeder's own ESP32. No extra board is needed.
 
-> **Status: 0.6.0, running on two feeders since 30 December 2026.** Un-jamming a real jam and running on real
+> **Status: 0.6.1, running on two feeders since 31 December 2026.** Un-jamming a real jam and running on real
 > batteries have not been tested yet; see [Tested](#tested) before using it.
 
 Listed on [unshittify](https://unshittify.dev/p/esphome-petkit-solo/), a log of hardware made useful again by its owners.
@@ -113,7 +113,7 @@ Install over the network from your own configuration with the remote package:
 
 ```yaml
 packages:
-  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.6.0
+  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.6.1
 ```
 
 ## Configuration
@@ -136,7 +136,7 @@ Override any of these in `substitutions:`:
 | `half_turn_ms` | `2500` | When a feed starts with the outlet open, a pulse sooner than this only closes it |
 | `grams_per_portion` | `10` | Initial value of *Grams per portion* |
 | `hang_restart_minutes` | `10` | Restart after this long without a sign of life (2 to 255) |
-| `outlet_wait` | `60min` | How long a meal waits for a covered outlet |
+| `outlet_wait` | `60min` | How long a meal waits for a covered outlet, counted from its own time |
 | `battery_checkin_s`, `battery_retry_s` | `3600`, `10800` | Seconds between connections on batteries, and after one without Wi-Fi |
 | `battery_debounce_s` | `60` | Seconds without mains power before saving starts |
 | `battery_test` | `false` | `true` behaves as if the power were gone, to try the saving with mains power |
@@ -156,8 +156,8 @@ after the main one:
 
 ```yaml
 packages:
-  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.6.0
-  bluetooth_proxy: github://Oinq/esphome-petkit-solo/packages/bluetooth-proxy.yaml@v0.6.0
+  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.6.1
+  bluetooth_proxy: github://Oinq/esphome-petkit-solo/packages/bluetooth-proxy.yaml@v0.6.1
 ```
 
 - Active proxy with 3 connection slots; passive scanning (interval 320 ms, window 30 ms).
@@ -175,8 +175,8 @@ Included in the release images. In your own configuration it is the package `pac
 
 ```yaml
 packages:
-  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.6.0
-  battery: github://Oinq/esphome-petkit-solo/packages/battery.yaml@v0.6.0
+  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.6.1
+  battery: github://Oinq/esphome-petkit-solo/packages/battery.yaml@v0.6.1
 ```
 
 | | Mains power | Batteries |
@@ -209,8 +209,8 @@ included in the release images. In your own configuration it is the package `pac
 
 ```yaml
 packages:
-  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.6.0
-  web_page: github://Oinq/esphome-petkit-solo/packages/web-page.yaml@v0.6.0
+  petkit_solo: github://Oinq/esphome-petkit-solo/petkit-solo.yaml@v0.6.1
+  web_page: github://Oinq/esphome-petkit-solo/packages/web-page.yaml@v0.6.1
 ```
 
 First use:
@@ -288,6 +288,8 @@ Use at your own risk. See the [licence](LICENSE).
 | 0.6.0: installed over the air on both units (0.5.0 before it on one, 0.4.1 on the other), settings of meals 1 to 4 kept; a scheduled 1-portion meal with food from meal 5 on the second unit | ✅ |
 | 0.6.0: Bluetooth proxy keeps scanning after a real feed; the 0.4.1 behaviour (scan stops for good) reproduced in a test build and gone with the fix, over 38 connections in 8 minutes | ✅ |
 | 0.6.0: days of saving with an inaccurate clock, no Wi-Fi, no Home Assistant, clock changes, buttons, a failing clock chip and power returning at any moment | simulated only |
+| 0.6.1: installed over the air on both units, settings kept; a scheduled 1-portion meal with food on each, one of them at 45 seconds past the minute, on time | ✅ |
+| 0.6.1: fallback time zone, several meals waiting for the same covered outlet, a meal with seconds while saving power | simulated only; the time zone also checked in the generated code |
 | 0.6.0: **real batteries**: switching over without a restart, how long they last, the low battery level, a restart by the clock chip on batteries, waking with a button | pending |
 | 0.4.1: pausing or skipping while a meal waits; a feeder running for days without Home Assistant; waiting for a covered outlet, *Bowl not emptied* and the reminders coming due; a real clock change (simulated) | pending |
 | 0.3.0: button gestures, clock chip without network, beeps, food low alarm, battery operation | pending |
